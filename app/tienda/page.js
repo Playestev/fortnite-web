@@ -5,12 +5,13 @@ import { createBrowserClient } from "@supabase/ssr";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toPng } from "html-to-image";
+import { NovemberSwitch, useSeasonTheme } from "../_components/NovemberTheme";
 
 const LANG_STORAGE_KEY = "gkg-lang";
 const CART_STORAGE_KEY = "gkg-cart";
 const SHOP_SNAPSHOT_KEY = "gkg-shop-snapshot-v4";
 const SHOP_RECENT_GONE_KEY = "gkg-shop-recent-gone-v4";
-const VB_TO_LOCAL_RATE = 0.09;
+const VB_TO_LOCAL_RATE = 0.10;
 const AUTO_ROTATE_MS = 10000;
 const PRODUCT_IMAGE_LOAD_TIMEOUT_MS = 12000;
 const PRODUCT_IMAGE_MAX_FAILURES = 4;
@@ -3656,7 +3657,100 @@ function ItemModal({ item, labels, language, onClose, onAddToCart }) {
   );
 }
 
-function ShopCard({ item, labels, language, onOpen, onQuickAdd, groupKey }) {
+function canFavoriteOffer(item, now) {
+  const out = Date.parse(item._latestOutDate);
+  return !Number.isFinite(out) || out > now;
+}
+
+function ShopHeart({ filled = false, className = "h-5 w-5" }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className={className}
+    fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2"
+    strokeLinecap="round" strokeLinejoin="round">
+    <path d="M20.8 9.2c0 4-8.8 9.8-8.8 9.8S3.2 13.2 3.2 9.2a4.6 4.6 0 0 1 8.8-2 4.6 4.6 0 0 1 8.8 2Z" />
+  </svg>;
+}
+
+function FavoritesDialog({ open, items, language, onClose, onOpenItem, onRemove }) {
+  const dialogRef = useRef(null);
+  const closeTimer = useRef(null);
+  const [closing, setClosing] = useState(false);
+  const en = language === "en";
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    else if (!open && dialog.open) dialog.close();
+  }, [open]);
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  function requestClose(item) {
+    const dialog = dialogRef.current;
+    if (!dialog?.open || closeTimer.current !== null) return;
+    const finish = () => {
+      closeTimer.current = null;
+      dialog.close();
+      setClosing(false);
+      onClose();
+      if (item) onOpenItem(item);
+    };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      finish();
+    } else {
+      setClosing(true);
+      closeTimer.current = window.setTimeout(finish, 180);
+    }
+  }
+
+  return (
+    <dialog ref={dialogRef} aria-labelledby="shop-favorites-title"
+      onClose={onClose}
+      onCancel={(event) => { event.preventDefault(); requestClose(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) requestClose(); }}
+      data-closing={closing}
+      className="gkg-favorites-dialog m-auto max-h-[min(78dvh,620px)] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-3xl border border-[#8cff9f]/45 bg-[#07140f] p-0 text-white shadow-2xl backdrop:bg-black/70">
+      <div className="p-4 sm:p-5">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 id="shop-favorites-title" className="flex items-center gap-2 text-xl font-black">
+            <ShopHeart filled className="h-5 w-5 text-rose-400" />
+            {en ? "Favorites" : "Favoritos"}
+          </h2>
+          <button type="button" autoFocus onClick={() => requestClose()}
+            className="rounded-xl border border-white/20 px-3 py-1.5 text-sm font-bold hover:bg-white/10">
+            {en ? "Close" : "Cerrar"}
+          </button>
+        </div>
+        <p className="mb-3 text-sm text-slate-300">{en ? "Favorites are cleared when you leave the shop." : "Tus favoritos se borran al salir de la tienda."}</p>
+        {items.length === 0 ? (
+          <p className="rounded-xl border border-white/10 p-4 text-sm text-slate-200">{en ? "Tap a heart on an item to save it." : "Toca el corazón de un artículo para guardarlo aquí."}</p>
+        ) : (
+          <ul className="space-y-2">
+            {items.map((item) => (
+              <li key={item.id} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 p-2">
+                <button type="button" onClick={() => requestClose(item)}
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left hover:bg-white/10">
+                  <div className="h-12 w-12 shrink-0">
+                    <RotatingImage images={item._galleryImages} alt="" className="h-full w-full" />
+                  </div>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-black">{getBundlePresentation(item, language).title}</span>
+                    {Number(item.price) > 0 && <span className="text-xs text-slate-300">{localPrice(language, item.price)} · {formatVbucks(item.price)} paVos</span>}
+                  </span>
+                </button>
+                <button type="button" onClick={() => onRemove(item.id)}
+                  aria-label={en ? `Remove ${getDisplayName(item)} from favorites` : `Quitar ${getDisplayName(item)} de favoritos`}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-rose-400 hover:bg-white/10">
+                  <ShopHeart filled />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </dialog>
+  );
+}
+
+function ShopCard({ item, labels, language, onOpen, onQuickAdd, groupKey, favorite, onToggleFavorite }) {
   const displayType = getDisplayType(item, labels);
   const bundle = getBundlePresentation(item, language);
   const isNewArrival = Boolean(item._isFreshNew && !item._isLeavingSoon);
@@ -3688,6 +3782,7 @@ function ShopCard({ item, labels, language, onOpen, onQuickAdd, groupKey }) {
         tabIndex={0}
         onClick={() => onOpen(item)}
         onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             onOpen(item);
@@ -3746,6 +3841,16 @@ function ShopCard({ item, labels, language, onOpen, onQuickAdd, groupKey }) {
               <div className="absolute right-1 top-1 z-30 rounded-md bg-red-500 px-1.5 py-0.5 text-[8px] font-black uppercase leading-none text-white shadow-[0_2px_6px_rgba(0,0,0,0.4)] sm:text-[9px]">
                 {labels.leavingSoon}
               </div>
+            )}
+
+            {onToggleFavorite && (
+              <button type="button" aria-pressed={favorite}
+                aria-label={language === "en" ? "Favorite" : "Favorito"}
+                onClick={(event) => { event.stopPropagation(); onToggleFavorite(item.id); }}
+                className={`gkg-favorite-heart absolute right-1 z-30 grid h-9 w-9 place-items-center rounded-full border bg-black/65 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${item._isLeavingSoon ? "top-6" : "top-1"} ${favorite ? "border-rose-400/80 text-rose-400" : "border-white/35 text-white"}`}>
+                <ShopHeart key={favorite ? "saved" : "empty"} filled={favorite}
+                  className={favorite ? "gkg-favorite-pop h-5 w-5" : "h-5 w-5"} />
+              </button>
             )}
 
             <div className="absolute inset-x-0 bottom-0 z-30 p-2">
@@ -4251,20 +4356,8 @@ function TutorialPreviewModal({ open, onClose, onSkipClient }) {
 
 export default function Home() {
   const [language, setLanguage] = useState("es-419");
-  const [novemberTheme, setNovemberTheme] = useState(true);
-  useEffect(() => {
-    try {
-      setNovemberTheme(window.localStorage.getItem("gkg-shop-theme") !== "default");
-    } catch {}
-  }, []);
-  function toggleNovemberTheme() {
-    const next = !novemberTheme;
-    setNovemberTheme(next);
-    try {
-      window.localStorage.setItem("gkg-shop-theme", next ? "november" : "default");
-    } catch {}
-    window.dispatchEvent(new CustomEvent("gkg-shop-theme-change", { detail: next }));
-  }
+  const [season, setSeason] = useSeasonTheme();
+  const novemberTheme = season === "november";
   const labels = LABELS[language];
   const supabase = useMemo(() => {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -4278,11 +4371,46 @@ export default function Home() {
   const [sessionUser, setSessionUser] = useState(null);
 
   const [allItems, setAllItems] = useState([]);
+  const [favoriteIds, setFavoriteIds] = useState([]);
+  const [favoritesOpen, setFavoritesOpen] = useState(false);
+  const [favoritesNow, setFavoritesNow] = useState(0);
+  const favoriteIdsSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+  const shopFavorites = useMemo(() => {
+    const current = new Map(allItems.map((item) => [item.id, item]));
+    return favoriteIds.map((id) => current.get(id)).filter((item) => item && canFavoriteOffer(item, favoritesNow));
+  }, [allItems, favoriteIds, favoritesNow]);
+  useEffect(() => {
+    if (!favoriteIds.length) return;
+    const tick = () => setFavoritesNow(Date.now());
+    tick();
+    const timer = window.setInterval(tick, 15000);
+    window.addEventListener("focus", tick);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", tick);
+    };
+  }, [favoriteIds.length]);
+  function toggleFavorite(id) {
+    setFavoritesNow(Date.now());
+    setFavoriteIds((ids) => ids.includes(id) ? ids.filter((saved) => saved !== id) : [...ids, id]);
+  }
   const [recentlyGone, setRecentlyGone] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [searchInput, setSearchInput] = useState("");
+
+  useEffect(() => {
+    const applyGankiSkin = () => {
+      const query = new URLSearchParams(window.location.hash.slice(1)).get("ganki-skin");
+      if (query && query.length <= 120) {
+        setSearch(query);
+      }
+    };
+    applyGankiSkin();
+    window.addEventListener("hashchange", applyGankiSkin);
+    return () => window.removeEventListener("hashchange", applyGankiSkin);
+  }, []);
   const [selectedSection, setSelectedSection] = useState("ALL");
   const [sortMode, setSortMode] = useState("NONE");
   const [timeLeft, setTimeLeft] = useState("--:--:--");
@@ -4808,6 +4936,28 @@ export default function Home() {
           }
         }
 
+        .gkg-favorite-heart { transition:transform 150ms ease, color 150ms ease, border-color 150ms ease; }
+        @media (hover:hover) { .gkg-favorite-heart:hover { transform:scale(1.1); } }
+        .gkg-favorite-heart:active { transform:scale(.88); }
+        .gkg-favorite-pop { animation:gkgFavoritePop 360ms ease-out both; }
+        @keyframes gkgFavoritePop {
+          0% { transform:scale(.8); }
+          45% { transform:scale(1.34) rotate(-8deg); }
+          75% { transform:scale(.95) rotate(3deg); }
+          100% { transform:scale(1); }
+        }
+        .gkg-favorites-dialog[open] { animation:gkgFavoritesEnter 220ms ease-out both; }
+        .gkg-favorites-dialog[open]::backdrop { animation:gkgFavoritesFadeIn 220ms ease-out both; }
+        .gkg-favorites-dialog[open][data-closing="true"] { animation:gkgFavoritesExit 180ms ease-in both; }
+        .gkg-favorites-dialog[open][data-closing="true"]::backdrop { animation:gkgFavoritesFadeOut 180ms ease-in both; }
+        @keyframes gkgFavoritesEnter { from { opacity:0; transform:translateY(14px) scale(.96); } to { opacity:1; transform:none; } }
+        @keyframes gkgFavoritesExit { from { opacity:1; transform:none; } to { opacity:0; transform:translateY(10px) scale(.97); } }
+        @keyframes gkgFavoritesFadeIn { from { opacity:0; } to { opacity:1; } }
+        @keyframes gkgFavoritesFadeOut { from { opacity:1; } to { opacity:0; } }
+        @media (prefers-reduced-motion:reduce) {
+          .gkg-favorite-heart { transition:none; transform:none !important; }
+          .gkg-favorite-pop, .gkg-favorites-dialog[open], .gkg-favorites-dialog[open]::backdrop { animation:none !important; }
+        }
         @keyframes cartPop {
           0% { transform: scale(1); }
           35% { transform: scale(1.18) rotate(-6deg); }
@@ -4821,7 +4971,7 @@ export default function Home() {
           75% { opacity: 0.9; transform: scale(1.15); }
         }
       `}</style>
-      {novemberTheme ? <NovemberLeaves /> : <SparkleBackground />}
+      {novemberTheme ? <NovemberLeaves /> : season === "default" ? <SparkleBackground /> : null}
       <header className="fixed left-0 right-0 top-0 z-50 border-b border-[#153321] bg-[#020905]/92 backdrop-blur-xl shadow-[0_8px_28px_rgba(0,0,0,0.38)]">
         <div className="mx-auto flex max-w-[1600px] items-center gap-3 px-4 py-3 md:px-6">
           <Link href="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -4941,6 +5091,17 @@ export default function Home() {
         </svg>
       </button>
 
+      <button type="button" onClick={() => setFavoritesOpen(true)}
+        aria-label={language === "en" ? "Open favorites" : "Abrir favoritos"} aria-haspopup="dialog"
+        className="fixed left-4 top-[206px] z-[61] flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#8cff9f] bg-[linear-gradient(135deg,#0d2418_0%,#0a1c12_100%)] text-[#67ff9a] shadow-[0_0_24px_rgba(21,255,98,0.32)] transition hover:scale-105 md:left-6 md:top-[234px] md:h-14 md:w-14">
+        <ShopHeart key={shopFavorites.length} filled={shopFavorites.length > 0}
+          className={shopFavorites.length ? "gkg-favorite-pop h-7 w-7" : "h-7 w-7"} />
+        {shopFavorites.length > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-rose-600 px-1.5 text-[11px] font-black text-white">{shopFavorites.length}</span>}
+      </button>
+      <FavoritesDialog open={favoritesOpen} items={shopFavorites} language={language}
+        onClose={() => setFavoritesOpen(false)} onOpenItem={openShopItem}
+        onRemove={(id) => setFavoriteIds((ids) => ids.filter((saved) => saved !== id))} />
+
       {!showScrollTop && (
         <button
           type="button"
@@ -5024,19 +5185,7 @@ export default function Home() {
               <h2 className="text-2xl font-black uppercase italic sm:text-3xl md:text-5xl">
                 {titleText}
               </h2>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={novemberTheme}
-                onClick={toggleNovemberTheme}
-                className="gkg-theme-toggle inline-flex items-center gap-2 self-center rounded-full border border-[#1eff7a]/35 bg-[#07140f] px-3 py-2 text-xs font-bold text-[#67ff9a]"
-              >
-                <span aria-hidden="true">🍂</span>
-                {language === "en" ? "November theme" : "Tema de noviembre"}
-                <span aria-hidden="true" className={`inline-flex h-4 w-8 items-center rounded-full p-0.5 ${novemberTheme ? "justify-end bg-[#f58a42]" : "justify-start bg-white/20"}`}>
-                  <span className="h-3 w-3 rounded-full bg-white" />
-                </span>
-              </button>
+              <NovemberSwitch active={season} onToggle={setSeason} english={language === "en"} />
             </div>
 
             <div className="flex w-full flex-col gap-3">
@@ -5172,6 +5321,8 @@ export default function Home() {
                         language={language}
                         onOpen={openShopItem}
                         onQuickAdd={(entry) => addToCart(entry, false)}
+                        favorite={favoriteIdsSet.has(item.id)}
+                        onToggleFavorite={selectedSection !== "LEFT" && canFavoriteOffer(item, favoritesNow) ? toggleFavorite : undefined}
                         groupKey={group.id}
                       />
                     ))}
