@@ -10,6 +10,8 @@ import {
   Clock3,
   Crown,
   Gift,
+  MessageCircle,
+  ThumbsUp,
   Ticket,
   Trash2,
   Trophy,
@@ -103,6 +105,11 @@ function getNotificationVisual(type) {
       icon: Zap,
       bubble: "bg-[#063b1b] text-[#8cffad] border-[#1eff7a]/55",
     },
+    wall_comment: { icon: MessageCircle, bubble: "bg-sky-950 text-sky-100 border-sky-300/55" },
+    wall_interest: { icon: ThumbsUp, bubble: "bg-emerald-950 text-emerald-100 border-emerald-300/55" },
+    wall_following: { icon: UserPlus, bubble: "bg-violet-950 text-violet-100 border-violet-300/55" },
+    mission_ready: { icon: Trophy, bubble: "bg-yellow-950 text-yellow-100 border-yellow-300/55" },
+    ganki_done: { icon: BadgeCheck, bubble: "bg-emerald-950 text-emerald-100 border-emerald-300/55" },
   };
 
   return (
@@ -116,6 +123,15 @@ function getNotificationVisual(type) {
 function getNotificationDestination(item) {
   const metadata = item?.metadata || {};
   const type = String(item?.notification_type || "");
+
+  if (type === "important_update") {
+    if (["mission_ready", "ganki_done"].includes(metadata.gkg_event)) return { href: "/perfil?tab=Misiones" };
+    if (["wall_comment", "wall_interest", "wall_following"].includes(metadata.gkg_event)) {
+      const post = String(metadata.post_id || "");
+      return { href: /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(post)
+        && Date.parse(metadata.expires_at) > Date.now() ? `/muro?post=${encodeURIComponent(post)}` : "/muro" };
+    }
+  }
 
   if (type === "follower_new") {
     const slug =
@@ -178,7 +194,8 @@ async function tryRpcOrFallback({ rpcRequest, fallbackRequest }) {
 }
 
 function NotificationCard({ item, onOpen, onDelete, deleting }) {
-  const visual = getNotificationVisual(item.notification_type);
+  const visual = getNotificationVisual(item.notification_type === "important_update"
+    ? item.metadata?.gkg_event || item.notification_type : item.notification_type);
   const Icon = visual.icon;
   const [dragOffset, setDragOffset] = useState(0);
   const gestureRef = useRef(null);

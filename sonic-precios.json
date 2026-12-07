@@ -1,0 +1,678 @@
+﻿{
+    "refreshIntervalHrs":  1,
+    "dailyPurchaseHrs":  24,
+    "expiration":  "2026-08-21T07:00:00.000Z",
+    "storefronts":  [
+                        {
+                            "name":  "BRWeeklyStorefront",
+                            "catalogEntries":  [
+                                                   {
+                                                       "offerId":  "v2:/5741f87a29b65670a6e594ef88371d45d631add6ef3f9de2d633b511ccfa8044",
+                                                       "devName":  "[VIRTUAL]1 x Shadow the Hedgehog, 1 x Doom\u0027s Eye for -1 MtxCurrency",
+                                                       "title":  "Shadow the Hedgehog + Doom\u0027s Eye",
+                                                       "sortPriority":  -2,
+                                                       "prices":  [
+
+                                                                  ],
+                                                       "itemGrants":  [
+                                                                          {
+                                                                              "templateId":  "AthenaCharacter:character_scribespider",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "outfit",
+                                                                                               "name":  "Shadow the Hedgehog",
+                                                                                               "displayName":  "Shadow the Hedgehog",
+                                                                                               "description":  "The Ultimate Lifeform\u0027s ultimate android.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  "epic",
+                                                                                               "images":  {
+                                                                                                              "icon":  "https://cdn.api-fortnite.com/images/T_Soldier_ScribeSpider.png",
+                                                                                                              "largeIcon":  "https://cdn.api-fortnite.com/images/T_Soldier_ScribeSpider_L.png"
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "Cosmetics.Gating.Allow.Shoes",
+                                                                                                            "Cosmetics.Set.LiftPurple",
+                                                                                                            "Cosmetics.Filter.Season.42",
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "Cosmetics.UserFacingFlags.HasVariants",
+                                                                                                            "Cosmetics.UserFacingFlags.Transform",
+                                                                                                            "SoundLibrary.ID.StepType.BootsCombat",
+                                                                                                            "SoundLibrary.ID.ClothingType.Generic",
+                                                                                                            "SoundLibrary.ID.HandType.Glove",
+                                                                                                            "Cosmetics.Variant.ForceLoadAllParts"
+                                                                                                        ]
+                                                                                           }
+                                                                          },
+                                                                          {
+                                                                              "templateId":  "AthenaBackpack:backpack_scribespider",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "backpack",
+                                                                                               "name":  "Doom\u0027s Eye",
+                                                                                               "displayName":  "Doom\u0027s Eye",
+                                                                                               "description":  "Backbling-sized Black Doom.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  "rare",
+                                                                                               "images":  {
+                                                                                                              "icon":  "https://cdn.api-fortnite.com/images/T_Icon_Backpacks_ScribeSpider.png",
+                                                                                                              "largeIcon":  "https://cdn.api-fortnite.com/images/T_Icon_Backpacks_ScribeSpider_L.png"
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "Cosmetics.Set.LiftPurple",
+                                                                                                            "Cosmetics.Filter.Season.42"
+                                                                                                        ]
+                                                                                           }
+                                                                          }
+                                                                      ],
+                                                       "bundle":  {
+                                                                      "name":  "Shadow the Hedgehog + Doom\u0027s Eye",
+                                                                      "info":  "Bundle",
+                                                                      "items":  2,
+                                                                      "regularPrice":  0,
+                                                                      "finalPrice":  0,
+                                                                      "discount":  null
+                                                                  },
+                                                       "sectionId":  "SonicKnucklesEggman-1",
+                                                       "sectionDisplayName":  "Sonic The Hedgehog",
+                                                       "sectionPriority":  197,
+                                                       "sectionBackground":  "https://cdn2.unrealengine.com/sk-SectionBG-7ff373e7.png",
+                                                       "offerVisual":  null,
+                                                       "styleVisuals":  [
+
+                                                                        ],
+                                                       "junoVisual":  null,
+                                                       "tileSize":  "Size_2_x_1",
+                                                       "metaInfo":  [
+                                                                        {
+                                                                            "key":  "NewDisplayAssetPath",
+                                                                            "value":  "/OfferCatalog/NewDisplayAssets/S42/DAv2_Character_ScribeSpider.DAv2_Character_ScribeSpider"
+                                                                        },
+                                                                        {
+                                                                            "key":  "SuppressRegularPrice",
+                                                                            "value":  "true"
+                                                                        },
+                                                                        {
+                                                                            "key":  "bundleId",
+                                                                            "value":  "DynamicBundle:character_scribespider_f"
+                                                                        },
+                                                                        {
+                                                                            "key":  "AnalyticOfferGroupId",
+                                                                            "value":  "SonicKnucklesEggman-1"
+                                                                        },
+                                                                        {
+                                                                            "key":  "color1",
+                                                                            "value":  "#FFEE00"
+                                                                        },
+                                                                        {
+                                                                            "key":  "color2",
+                                                                            "value":  "#FF8500"
+                                                                        },
+                                                                        {
+                                                                            "key":  "FrameBreak",
+                                                                            "value":  "true"
+                                                                        },
+                                                                        {
+                                                                            "key":  "inDate",
+                                                                            "value":  "2026-08-21T00:00:00.000Z"
+                                                                        },
+                                                                        {
+                                                                            "key":  "LayoutId",
+                                                                            "value":  "SonicKnucklesEggman-1.97"
+                                                                        },
+                                                                        {
+                                                                            "key":  "OfferMainType",
+                                                                            "value":  "PackAndBonus"
+                                                                        },
+                                                                        {
+                                                                            "key":  "outDate",
+                                                                            "value":  "2026-08-30T23:59:59.999Z"
+                                                                        },
+                                                                        {
+                                                                            "key":  "relatedOffers",
+                                                                            "value":  "AthenaBackpack:backpack_scribespider"
+                                                                        },
+                                                                        {
+                                                                            "key":  "templateId",
+                                                                            "value":  "DynamicBundle:character_scribespider_f"
+                                                                        },
+                                                                        {
+                                                                            "key":  "textBackgroundColor",
+                                                                            "value":  "#FF8500"
+                                                                        },
+                                                                        {
+                                                                            "key":  "tileBackgroundMaterial",
+                                                                            "value":  "ShopTile_Glitch"
+                                                                        },
+                                                                        {
+                                                                            "key":  "TileSize",
+                                                                            "value":  "Size_2_x_1"
+                                                                        },
+                                                                        {
+                                                                            "key":  "ViolatorIntensity",
+                                                                            "value":  "High"
+                                                                        },
+                                                                        {
+                                                                            "key":  "ViolatorTag",
+                                                                            "value":  "New"
+                                                                        },
+                                                                        {
+                                                                            "key":  "webURL",
+                                                                            "value":  "/item-shop/offers/shadow-the-hedgehog-53ec6628"
+                                                                        },
+                                                                        {
+                                                                            "key":  "EncryptionKey",
+                                                                            "value":  "6B724A81041C8BA183BD315913930107:0+MEYuJ9WqQ2OWv4cLceoBzeLVWIKZZ6Q1XJAYQBW7M=:Backpack_ScribeSpider"
+                                                                        }
+                                                                    ]
+                                                   },
+                                                   {
+                                                       "offerId":  "v2:/7883515071cba5354f23048c6559d4f4710a820b9f2a608a2aa22c0d1062f3a9",
+                                                       "devName":  "[VIRTUAL]1 x Knuckles the Echidna, 1 x Knuckles\u0027 Gloves, 1 x Shadow the Hedgehog, 1 x Doom\u0027s Eye, 1 x Chao Egg, 1 x Sonic Grind Shoes, 1 x Shadow Slip-Ons, 1 x Doom Scythe, 1 x Chaos Crasher, 1 x Chaos Crasher, 1 x Chaos Crasher, 1 x Shadow\u0027s ARK Angel, 1 x Shadow\u0027s ARK Angel, 1 x Shadow\u0027s ARK Angel for -1 MtxCurrency",
+                                                       "title":  "Shadow the Hedgehog \u0026 Knuckles the Echidna Bundle",
+                                                       "sortPriority":  -1,
+                                                       "prices":  [
+
+                                                                  ],
+                                                       "itemGrants":  [
+                                                                          {
+                                                                              "templateId":  "AthenaCharacter:character_mixedalley",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "outfit",
+                                                                                               "name":  "Knuckles the Echidna",
+                                                                                               "displayName":  "Knuckles the Echidna",
+                                                                                               "description":  "Crash, ride, and glide.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  "epic",
+                                                                                               "images":  {
+                                                                                                              "icon":  "https://cdn.api-fortnite.com/images/T_Soldier_MixedAlley.png",
+                                                                                                              "largeIcon":  "https://cdn.api-fortnite.com/images/T_Soldier_MixedAlley_L.png"
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "Cosmetics.Gating.Allow.Shoes",
+                                                                                                            "Cosmetics.Set.LiftPurple",
+                                                                                                            "Cosmetics.Filter.Season.42",
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "SoundLibrary.ID.StepType.BootsCombat",
+                                                                                                            "SoundLibrary.ID.ClothingType.Generic",
+                                                                                                            "SoundLibrary.ID.HandType.Glove"
+                                                                                                        ]
+                                                                                           }
+                                                                          },
+                                                                          {
+                                                                              "templateId":  "AthenaPickaxe:pickaxe_mixedalley",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "pickaxe",
+                                                                                               "name":  "Knuckles\u0027 Gloves",
+                                                                                               "displayName":  "Knuckles\u0027 Gloves",
+                                                                                               "description":  "Punch like a hammer, glide like an echidna.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  "rare",
+                                                                                               "images":  {
+                                                                                                              "icon":  "https://cdn.api-fortnite.com/images/T_Icon_Pickaxes_MixedAlley.png",
+                                                                                                              "largeIcon":  "https://cdn.api-fortnite.com/images/T_Icon_Pickaxes_MixedAlley_L.png"
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "Cosmetics.Pickaxe.DualWield",
+                                                                                                            "Cosmetics.Filter.Season.42",
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "Cosmetics.Set.LiftPurple",
+                                                                                                            "UI.ItemPreview.PreviewType.OnPawn"
+                                                                                                        ]
+                                                                                           }
+                                                                          },
+                                                                          {
+                                                                              "templateId":  "AthenaCharacter:character_scribespider",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "outfit",
+                                                                                               "name":  "Shadow the Hedgehog",
+                                                                                               "displayName":  "Shadow the Hedgehog",
+                                                                                               "description":  "The Ultimate Lifeform\u0027s ultimate android.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  "epic",
+                                                                                               "images":  {
+                                                                                                              "icon":  "https://cdn.api-fortnite.com/images/T_Soldier_ScribeSpider.png",
+                                                                                                              "largeIcon":  "https://cdn.api-fortnite.com/images/T_Soldier_ScribeSpider_L.png"
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "Cosmetics.Gating.Allow.Shoes",
+                                                                                                            "Cosmetics.Set.LiftPurple",
+                                                                                                            "Cosmetics.Filter.Season.42",
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "Cosmetics.UserFacingFlags.HasVariants",
+                                                                                                            "Cosmetics.UserFacingFlags.Transform",
+                                                                                                            "SoundLibrary.ID.StepType.BootsCombat",
+                                                                                                            "SoundLibrary.ID.ClothingType.Generic",
+                                                                                                            "SoundLibrary.ID.HandType.Glove",
+                                                                                                            "Cosmetics.Variant.ForceLoadAllParts"
+                                                                                                        ]
+                                                                                           }
+                                                                          },
+                                                                          {
+                                                                              "templateId":  "AthenaBackpack:backpack_scribespider",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "backpack",
+                                                                                               "name":  "Doom\u0027s Eye",
+                                                                                               "displayName":  "Doom\u0027s Eye",
+                                                                                               "description":  "Backbling-sized Black Doom.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  "rare",
+                                                                                               "images":  {
+                                                                                                              "icon":  "https://cdn.api-fortnite.com/images/T_Icon_Backpacks_ScribeSpider.png",
+                                                                                                              "largeIcon":  "https://cdn.api-fortnite.com/images/T_Icon_Backpacks_ScribeSpider_L.png"
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "Cosmetics.Set.LiftPurple",
+                                                                                                            "Cosmetics.Filter.Season.42"
+                                                                                                        ]
+                                                                                           }
+                                                                          },
+                                                                          {
+                                                                              "templateId":  "AthenaBackpack:backpack_mixedalley",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "backpack",
+                                                                                               "name":  "Chao Egg",
+                                                                                               "displayName":  "Chao Egg",
+                                                                                               "description":  "A gift from the garden.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  "rare",
+                                                                                               "images":  {
+                                                                                                              "icon":  "https://cdn.api-fortnite.com/images/T_Icon_Backpacks_MixedAlley.png",
+                                                                                                              "largeIcon":  "https://cdn.api-fortnite.com/images/T_Icon_Backpacks_MixedAlley_L.png"
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "Cosmetics.Set.LiftPurple",
+                                                                                                            "Cosmetics.Filter.Season.42",
+                                                                                                            "Cosmetics.UserFacingFlags.Elimination"
+                                                                                                        ]
+                                                                                           }
+                                                                          },
+                                                                          {
+                                                                              "templateId":  "CosmeticShoes:shoes_saltybrimbash",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "shoes",
+                                                                                               "name":  "Sonic Grind Shoes",
+                                                                                               "displayName":  "Sonic Grind Shoes",
+                                                                                               "description":  "Show \u0027em off.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  null,
+                                                                                               "images":  {
+                                                                                                              "icon":  "https://cdn.api-fortnite.com/images/T_UI_Icon_Shoes_SaltyBrimBash.png",
+                                                                                                              "largeIcon":  "https://cdn.api-fortnite.com/images/T_UI_Icon_Shoes_SaltyBrimBash_L.png"
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "Cosmetics.Set.LiftPurple",
+                                                                                                            "Cosmetics.Filter.Season.42"
+                                                                                                        ]
+                                                                                           }
+                                                                          },
+                                                                          {
+                                                                              "templateId":  "CosmeticShoes:shoes_scribespideroar",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "shoes",
+                                                                                               "name":  "Shadow Slip-Ons",
+                                                                                               "displayName":  "Shadow Slip-Ons",
+                                                                                               "description":  "Show \u0027em off.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  null,
+                                                                                               "images":  {
+                                                                                                              "icon":  "https://cdn.api-fortnite.com/images/T_UI_Icon_Shoes_ScribeSpiderOar.png",
+                                                                                                              "largeIcon":  "https://cdn.api-fortnite.com/images/T_UI_Icon_Shoes_ScribeSpiderOar_L.png"
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "Cosmetics.Set.LiftPurple",
+                                                                                                            "Cosmetics.Filter.Season.42"
+                                                                                                        ]
+                                                                                           }
+                                                                          },
+                                                                          {
+                                                                              "templateId":  "AthenaPickaxe:pickaxe_scribespider",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "pickaxe",
+                                                                                               "name":  "Doom Scythe",
+                                                                                               "displayName":  "Doom Scythe",
+                                                                                               "description":  "Reap the darkness.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  "rare",
+                                                                                               "images":  {
+                                                                                                              "icon":  "https://cdn.api-fortnite.com/images/T_Icon_Pickaxes_ScribeSpider.png",
+                                                                                                              "largeIcon":  "https://cdn.api-fortnite.com/images/T_Icon_Pickaxes_ScribeSpider_L.png"
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "Cosmetics.Filter.Season.42",
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "Cosmetics.Set.LiftPurple"
+                                                                                                        ]
+                                                                                           }
+                                                                          },
+                                                                          {
+                                                                              "templateId":  "SparksDrums:sparks_mixedalley_drumkit",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "sparksdrum",
+                                                                                               "name":  "Chaos Crasher",
+                                                                                               "displayName":  "Chaos Crasher",
+                                                                                               "description":  "Crash, ride, and glide.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  "common",
+                                                                                               "images":  {
+                                                                                                              "icon":  "https://cdn.api-fortnite.com/images/T_UI_Icon_Drum_MixedAlley.png",
+                                                                                                              "largeIcon":  "https://cdn.api-fortnite.com/images/T_UI_Icon_Drum_MixedAlley_L.png"
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "Cosmetics.Type.Sparks.Drums",
+                                                                                                            "Cosmetics.Filter.Sparks.Season.15",
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "Cosmetics.Filter.Season.42",
+                                                                                                            "Cosmetics.Set.LiftPurple"
+                                                                                                        ]
+                                                                                           }
+                                                                          },
+                                                                          {
+                                                                              "templateId":  "AthenaBackpack:backpack_mixedalley_drumstick",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "backpack",
+                                                                                               "name":  "Chaos Crasher",
+                                                                                               "displayName":  "Chaos Crasher",
+                                                                                               "description":  "Crash, ride, and glide.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  "rare",
+                                                                                               "images":  {
+                                                                                                              "icon":  "https://cdn.api-fortnite.com/images/T_UI_Icon_DrumKit_MixedAlley.png",
+                                                                                                              "largeIcon":  "https://cdn.api-fortnite.com/images/T_UI_Icon_DrumKit_MixedAlley_L.png"
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "Cosmetics.Type.Backbling",
+                                                                                                            "Cosmetics.Filter.Sparks.Season.15",
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "Cosmetics.Filter.Season.42",
+                                                                                                            "Cosmetics.Set.LiftPurple"
+                                                                                                        ]
+                                                                                           }
+                                                                          },
+                                                                          {
+                                                                              "templateId":  "AthenaPickaxe:pickaxe_mixedalley_drumstick",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "pickaxe",
+                                                                                               "name":  "Chaos Crasher",
+                                                                                               "displayName":  "Chaos Crasher",
+                                                                                               "description":  "Crash, ride, and glide.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  "rare",
+                                                                                               "images":  {
+                                                                                                              "icon":  null,
+                                                                                                              "largeIcon":  null
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "UI.ItemPreview.Modifier.InstrumentPickaxe",
+                                                                                                            "Cosmetics.Type.Pickaxe",
+                                                                                                            "Cosmetics.Filter.Season.42",
+                                                                                                            "Cosmetics.Filter.Sparks.Season.15",
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "Cosmetics.Set.LiftPurple"
+                                                                                                        ]
+                                                                                           }
+                                                                          },
+                                                                          {
+                                                                              "templateId":  "SparksGuitar:sparks_scribespider_guitar",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "sparksguitar",
+                                                                                               "name":  "Shadow\u0027s ARK Angel",
+                                                                                               "displayName":  "Shadow\u0027s ARK Angel",
+                                                                                               "description":  "Time for some shadowplay.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  "common",
+                                                                                               "images":  {
+                                                                                                              "icon":  "https://cdn.api-fortnite.com/images/T_UI_Icon_Guitar_ScribeSpider.png",
+                                                                                                              "largeIcon":  "https://cdn.api-fortnite.com/images/T_UI_Icon_Guitar_ScribeSpider_L.png"
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "Cosmetics.Type.Sparks.Guitar",
+                                                                                                            "Cosmetics.Filter.Sparks.Season.15",
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "Cosmetics.Filter.Season.42",
+                                                                                                            "Cosmetics.Set.LiftPurple"
+                                                                                                        ]
+                                                                                           }
+                                                                          },
+                                                                          {
+                                                                              "templateId":  "AthenaBackpack:backpack_scribespider_guitar",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "backpack",
+                                                                                               "name":  "Shadow\u0027s ARK Angel",
+                                                                                               "displayName":  "Shadow\u0027s ARK Angel",
+                                                                                               "description":  "Time for some shadowplay.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  "rare",
+                                                                                               "images":  {
+                                                                                                              "icon":  "https://cdn.api-fortnite.com/images/T_UI_Icon_Guitar_ScribeSpider.png",
+                                                                                                              "largeIcon":  "https://cdn.api-fortnite.com/images/T_UI_Icon_Guitar_ScribeSpider_L.png"
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "Cosmetics.Type.Backbling",
+                                                                                                            "Cosmetics.Filter.Sparks.Season.15",
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "Cosmetics.Filter.Season.42",
+                                                                                                            "Cosmetics.Set.LiftPurple"
+                                                                                                        ]
+                                                                                           }
+                                                                          },
+                                                                          {
+                                                                              "templateId":  "AthenaPickaxe:pickaxe_scribespider_guitar",
+                                                                              "quantity":  1,
+                                                                              "cosmetic":  {
+                                                                                               "type":  "pickaxe",
+                                                                                               "name":  "Shadow\u0027s ARK Angel",
+                                                                                               "displayName":  "Shadow\u0027s ARK Angel",
+                                                                                               "description":  "Time for some shadowplay.",
+                                                                                               "shortDescription":  null,
+                                                                                               "rarity":  "rare",
+                                                                                               "images":  {
+                                                                                                              "icon":  null,
+                                                                                                              "largeIcon":  null
+                                                                                                          },
+                                                                                               "set":  "LiftPurple",
+                                                                                               "introduction":  {
+                                                                                                                    "chapter":  0,
+                                                                                                                    "season":  0
+                                                                                                                },
+                                                                                               "tags":  [
+                                                                                                            "UI.ItemPreview.Modifier.InstrumentPickaxe",
+                                                                                                            "Cosmetics.Type.Pickaxe",
+                                                                                                            "Cosmetics.Pickaxe.OneHanded",
+                                                                                                            "Cosmetics.Filter.Season.42",
+                                                                                                            "Cosmetics.Filter.Sparks.Season.15",
+                                                                                                            "Cosmetics.Source.ItemShop",
+                                                                                                            "Cosmetics.Set.LiftPurple"
+                                                                                                        ]
+                                                                                           }
+                                                                          }
+                                                                      ],
+                                                       "bundle":  {
+                                                                      "name":  "Shadow the Hedgehog \u0026 Knuckles the Echidna Bundle",
+                                                                      "info":  "Bundle",
+                                                                      "items":  14,
+                                                                      "regularPrice":  0,
+                                                                      "finalPrice":  0,
+                                                                      "discount":  null
+                                                                  },
+                                                       "sectionId":  "SonicKnucklesEggman-1",
+                                                       "sectionDisplayName":  "Sonic The Hedgehog",
+                                                       "sectionPriority":  197,
+                                                       "sectionBackground":  "https://cdn2.unrealengine.com/sk-SectionBG-7ff373e7.png",
+                                                       "offerVisual":  null,
+                                                       "styleVisuals":  [
+
+                                                                        ],
+                                                       "junoVisual":  null,
+                                                       "tileSize":  "Size_4_x_1",
+                                                       "metaInfo":  [
+                                                                        {
+                                                                            "key":  "NewDisplayAssetPath",
+                                                                            "value":  "/OfferCatalog/NewDisplayAssets/S42/DAv2_Bundle_Featured_ScribeSpider.DAv2_Bundle_Featured_ScribeSpider"
+                                                                        },
+                                                                        {
+                                                                            "key":  "GiftBoxIgnoreItemTypes",
+                                                                            "value":  "AthenaBackpack:backpack_mixedalley_drumstick,AthenaPickaxe:pickaxe_mixedalley_drumstick,AthenaBackpack:backpack_scribespider_guitar,AthenaPickaxe:pickaxe_scribespider_guitar"
+                                                                        },
+                                                                        {
+                                                                            "key":  "bundleId",
+                                                                            "value":  "DynamicBundle:b_scribespider"
+                                                                        },
+                                                                        {
+                                                                            "key":  "AnalyticOfferGroupId",
+                                                                            "value":  "SonicKnucklesEggman-1"
+                                                                        },
+                                                                        {
+                                                                            "key":  "color1",
+                                                                            "value":  "#FFEE00"
+                                                                        },
+                                                                        {
+                                                                            "key":  "color2",
+                                                                            "value":  "#FF8500"
+                                                                        },
+                                                                        {
+                                                                            "key":  "FrameBreak",
+                                                                            "value":  "true"
+                                                                        },
+                                                                        {
+                                                                            "key":  "inDate",
+                                                                            "value":  "2026-08-21T00:00:00.000Z"
+                                                                        },
+                                                                        {
+                                                                            "key":  "LayoutId",
+                                                                            "value":  "SonicKnucklesEggman-1.99"
+                                                                        },
+                                                                        {
+                                                                            "key":  "OfferMainType",
+                                                                            "value":  "Bundle"
+                                                                        },
+                                                                        {
+                                                                            "key":  "outDate",
+                                                                            "value":  "2026-08-30T23:59:59.999Z"
+                                                                        },
+                                                                        {
+                                                                            "key":  "relatedOffers",
+                                                                            "value":  "DynamicBundle:character_mixedalley_f,DynamicBundle:character_scribespider_f,AthenaPickaxe:pickaxe_mixedalley,AthenaBackpack:backpack_scribespider,AthenaBackpack:backpack_mixedalley,CosmeticShoes:shoes_saltybrimbash,CosmeticShoes:shoes_scribespideroar,AthenaPickaxe:pickaxe_scribespider,SparksDrums:sparks_mixedalley_drumkit,SparksGuitar:sparks_scribespider_guitar"
+                                                                        },
+                                                                        {
+                                                                            "key":  "templateId",
+                                                                            "value":  "DynamicBundle:b_scribespider"
+                                                                        },
+                                                                        {
+                                                                            "key":  "textBackgroundColor",
+                                                                            "value":  "#FF8500"
+                                                                        },
+                                                                        {
+                                                                            "key":  "tileBackgroundMaterial",
+                                                                            "value":  "ShopTile_Glitch"
+                                                                        },
+                                                                        {
+                                                                            "key":  "TileSize",
+                                                                            "value":  "Size_4_x_1"
+                                                                        },
+                                                                        {
+                                                                            "key":  "webURL",
+                                                                            "value":  "/item-shop/offers/shadow-the-hedgehog-knuckles-the-echidna-bundle-39e63895"
+                                                                        },
+                                                                        {
+                                                                            "key":  "EncryptionKey",
+                                                                            "value":  "9B2797821238D253E7E5D8F5ECB0AE8F:o8ET7ygg0TdIk8kX+QxJvNdsbRuqUtJMk04Nj/VlAeE=:Shoes_ScribeSpiderOar,CAB780A3B9A8BFA876512D84620E1D64:JPckaV2YvmK7YRmXeXaKl0tpRHfA/EUpo1u6o71juKg=:Pickaxe_ScribeSpider_Guitar,6B724A81041C8BA183BD315913930107:0+MEYuJ9WqQ2OWv4cLceoBzeLVWIKZZ6Q1XJAYQBW7M=:Backpack_ScribeSpider"
+                                                                        }
+                                                                    ]
+                                                   }
+                                               ]
+                        }
+                    ]
+}

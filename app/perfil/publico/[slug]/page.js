@@ -1,8 +1,9 @@
 "use client";
 
 import { NovemberBackdrop, NovemberSwitch, useNovemberTheme } from "../../../_components/NovemberTheme";
+import GkgWall from "../../../_components/GkgWall";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import ProfileNotificationCenter from "@/components/ProfileNotificationCenter";
@@ -208,6 +209,7 @@ function AvatarDisplay({ src, alt, status = "offline", size = "lg" }) {
   const sizes = {
     sm: "h-12 w-12",
     md: "h-20 w-20",
+    mobileProfile: "h-32 w-32",
     lg: "h-36 w-36",
   };
 
@@ -305,7 +307,7 @@ function PublicProfileTabsDrawer({ open, items, activeTab = "Perfil", onSelect, 
       <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" onClick={onClose} />
 
       <div
-        className={`absolute right-0 top-0 h-full w-[86%] max-w-sm border-l border-[#1eff7a]/30 bg-[rgba(3,16,9,0.92)] p-5 shadow-[0_0_45px_rgba(21,216,99,0.16)] backdrop-blur-xl ${
+        className={`absolute left-0 top-0 h-full w-[86%] max-w-sm overflow-y-auto border-r border-[#1eff7a]/30 bg-[rgba(3,16,9,0.92)] p-5 shadow-[0_0_45px_rgba(21,216,99,0.16)] backdrop-blur-xl ${
           isClosing ? "animate-[slideOutRight_220ms_ease-in]" : "animate-[slideInRight_220ms_ease-out]"
         }`}
       >
@@ -370,7 +372,8 @@ function PublicProfileTabsDrawer({ open, items, activeTab = "Perfil", onSelect, 
 }
 
 export default function PublicProfilePage() {
-  const [novemberTheme, toggleNovemberTheme] = useNovemberTheme();
+  const [season, setSeason] = useNovemberTheme();
+  const novemberTheme = season === "november";
   const params = useParams();
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -382,6 +385,8 @@ export default function PublicProfilePage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [blockMessage, setBlockMessage] = useState("");
   const [blockLoading, setBlockLoading] = useState(false);
+  const [mobileSection, setMobileSection] = useState("wall");
+  const [showAllMobileInterests, setShowAllMobileInterests] = useState(false);
   const [customInterests, setCustomInterests] = useState([]);
   const [profileTags, setProfileTags] = useState([]);
   const [publicStats, setPublicStats] = useState({
@@ -393,6 +398,68 @@ export default function PublicProfilePage() {
   });
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [publicMenuOpen, setPublicMenuOpen] = useState(false);
+  const [follow, setFollow] = useState(null);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [followError, setFollowError] = useState("");
+  const [followRetry, setFollowRetry] = useState(0);
+  const viewedId = profile?.id;
+  const viewerId = currentUser?.id;
+  const followReady = follow?.id === viewedId && follow?.viewer === viewerId;
+  const isFollowing = Boolean(followReady && follow?.value);
+
+  const requestFollow = useCallback(async (path, body) => {
+    const { data } = await supabase.auth.getSession();
+    const token = data?.session?.access_token;
+    if (!token) throw new Error("Inicia sesión para seguir a otros jugadores.");
+    const response = await fetch(path, {
+      method: body ? "POST" : "GET",
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}`, ...(body && { "Content-Type": "application/json" }) },
+      ...(body && { body: JSON.stringify(body) }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !Array.isArray(result.followingIds)) {
+      throw new Error(result.error || "No se pudo actualizar el seguimiento.");
+    }
+    return result.followingIds.some((id) => String(id) === String(viewedId));
+  }, [supabase, viewedId]);
+
+  useEffect(() => {
+    setFollowError("");
+    if (!viewedId || !viewerId || viewedId === viewerId) return;
+    let active = true;
+    requestFollow("/api/community/social").then((value) => {
+      if (active) setFollow({ id: viewedId, viewer: viewerId, value });
+    }).catch(() => {
+      if (active) setFollowError("No se pudo consultar el seguimiento.");
+    });
+    return () => { active = false; };
+  }, [viewedId, viewerId, requestFollow, followRetry]);
+
+  async function togglePublicFollow() {
+    if (!viewerId) return router.push("/login");
+    if (!viewedId || viewerId === viewedId || followBusy || blockLoading) return;
+    if (!followReady) {
+      if (followError) setFollowRetry((count) => count + 1);
+      return;
+    }
+    setFollowBusy(true);
+    setFollowError("");
+    try {
+      const value = await requestFollow("/api/community/follow", {
+        target_profile_id: viewedId,
+        action: isFollowing ? "unfollow" : "follow",
+      });
+      setFollow({ id: viewedId, viewer: viewerId, value });
+      if (value !== isFollowing) {
+        setPublicStats((stats) => ({ ...stats, followers: Math.max(0, stats.followers + (value ? 1 : -1)) }));
+      }
+    } catch (error) {
+      setFollowError(error.message || "No se pudo actualizar el seguimiento.");
+    } finally {
+      setFollowBusy(false);
+    }
+  }
 
 
   useEffect(() => {
@@ -711,7 +778,16 @@ export default function PublicProfilePage() {
   ];
 
   return (
-    <main data-gkg-theme={novemberTheme ? "november" : "default"} translate="no" className="relative isolate min-h-screen overflow-x-hidden bg-[radial-gradient(circle_at_top,_rgba(0,255,102,0.14),_transparent_24%),linear-gradient(180deg,#001f0b_0%,#001708_45%,#001207_100%)] text-white">
+    <main data-gkg-theme={season} translate="no" className="relative isolate min-h-screen overflow-x-hidden bg-[radial-gradient(circle_at_top,_rgba(0,255,102,0.14),_transparent_24%),linear-gradient(180deg,#001f0b_0%,#001708_45%,#001207_100%)] text-white">
+      <style jsx global>{`
+        @media (prefers-reduced-motion: no-preference) {
+          .gkg-public-wall:not([hidden]) { animation: gkgPublicWall .26s ease-out; }
+          .gkg-public-interests { animation: gkgPublicInterests .26s ease-out; }
+        }
+        .gkg-public-wall[hidden] { display:none; }
+        @keyframes gkgPublicWall { from { transform:translateX(-12%); opacity:.45; } }
+        @keyframes gkgPublicInterests { from { transform:translateX(12%); opacity:.45; } }
+      `}</style>
       <style jsx global>{`
         @keyframes gkgTwinkle {
           0%, 100% { opacity: 0.22; transform: scale(0.82); }
@@ -726,15 +802,15 @@ export default function PublicProfilePage() {
           to { transform: translateY(0) scale(1); opacity: 1; }
         }
         @keyframes slideInRight {
-          from { transform: translateX(100%); opacity: 0.65; }
+          from { transform: translateX(-100%); opacity: 0.65; }
           to { transform: translateX(0); opacity: 1; }
         }
         @keyframes slideOutRight {
           from { transform: translateX(0); opacity: 1; }
-          to { transform: translateX(100%); opacity: 0.65; }
+          to { transform: translateX(-100%); opacity: 0.65; }
         }
       `}</style>
-      {novemberTheme ? <NovemberBackdrop /> : <GkgTwinkleBackground />}
+      {novemberTheme ? <NovemberBackdrop /> : season === "default" ? <GkgTwinkleBackground /> : null}
       <header className="sticky top-0 z-[100] w-full max-w-[100vw] overflow-visible border-b border-[#0f3d22] bg-[#020804]/95 supports-[backdrop-filter]:bg-[#020804]/90 backdrop-blur-xl">
         <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:px-4 sm:py-3">
           <div
@@ -805,14 +881,14 @@ export default function PublicProfilePage() {
           </div>
         </div>
       </header>
-      <NovemberSwitch active={novemberTheme} onToggle={toggleNovemberTheme} />
+      <NovemberSwitch active={season} onToggle={setSeason} />
 
       <button
         type="button"
         onClick={() => setPublicMenuOpen(true)}
         aria-label="Abrir menú del perfil"
         title="Abrir menú del perfil"
-        className="fixed right-3 top-[64px] z-[120] flex h-12 w-12 translate-y-1 items-center justify-center rounded-2xl border border-[#1eff7a]/35 bg-[#07140f]/95 text-[#67ff9a] shadow-[0_0_18px_rgba(21,216,99,0.16)] transition-all duration-300 hover:border-[#67ff9a] hover:bg-[#0b1f15] md:hidden"
+        className="fixed left-3 top-[64px] z-[120] flex h-12 w-12 translate-y-1 items-center justify-center rounded-2xl border border-[#1eff7a]/35 bg-[#07140f]/95 text-[#67ff9a] shadow-[0_0_18px_rgba(21,216,99,0.16)] transition-all duration-300 hover:border-[#67ff9a] hover:bg-[#0b1f15] md:hidden"
         style={{ animation: "mobileMenuDrop 260ms ease-out" }}
       >
         <span className="flex flex-col gap-1.5">
@@ -837,200 +913,86 @@ export default function PublicProfilePage() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_25%,rgba(30,255,122,0.22),transparent_30%),radial-gradient(circle_at_80%_10%,rgba(0,255,102,0.12),transparent_25%),linear-gradient(180deg,#06240f_0%,#001808_100%)]" />
         <div className="absolute inset-0 opacity-25 [background-image:linear-gradient(rgba(30,255,122,.08)_1px,transparent_1px),linear-gradient(90deg,rgba(30,255,122,.08)_1px,transparent_1px)] [background-size:42px_42px]" />
 
-        <div className="relative mx-auto max-w-7xl px-4 py-8">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-end">
-            <div className="flex items-center gap-4 lg:hidden">
-              <AvatarDisplay
-                src={profile.avatar_url || ""}
-                alt={displayName}
-                status={profile.presence_status || "offline"}
-                size="lg"
-              />
-
-              <div className="min-w-0 flex-1 space-y-2">
-                <span className="inline-flex rounded-lg border border-[#1eff7a]/40 bg-[#1eff7a]/10 px-3 py-1 text-xs font-bold text-[#63ff9b]">
-                  #{profile.public_profile_number || profile.ganker_user || "GKG"}
-                </span>
-
-                {(publicIsCreator || publicIsVip) && (
-                  <div className="ml-7 flex flex-col items-start gap-2.5">
-                    {publicIsCreator && (
-                      <div className="flex items-center gap-2">
-                        <ShieldCheck
-                          className="text-zinc-300 drop-shadow-[0_0_12px_rgba(212,212,216,.45)]"
-                          size={24}
-                        />
-                        <span className="rounded-lg border border-zinc-300/45 bg-zinc-300/10 px-3 py-1 text-xs font-bold text-zinc-200 shadow-[0_0_16px_rgba(212,212,216,.16)]">
-                          GKG Creador
-                        </span>
-                      </div>
-                    )}
-
-                    {publicIsVip && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <BadgeCheck className="text-cyan-300 drop-shadow-[0_0_12px_rgba(103,232,249,.55)]" size={24} />
-                        <span className="rounded-lg border border-cyan-300/45 bg-cyan-300/10 px-3 py-1 text-xs font-bold text-cyan-200 shadow-[0_0_16px_rgba(34,211,238,.18)]">
-                          {vipBadgeLabel}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="hidden lg:block">
-              <AvatarDisplay
-                src={profile.avatar_url || ""}
-                alt={displayName}
-                status={profile.presence_status || "offline"}
-                size="lg"
-              />
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-3">
-                <h1 className="max-w-full break-words text-3xl font-black italic leading-tight tracking-tight text-white drop-shadow-[4px_4px_0_rgba(0,0,0,.95)] sm:text-4xl md:text-5xl">
-                  {displayName}
-                </h1>
-
-                <span className="hidden rounded-lg border border-[#1eff7a]/40 bg-[#1eff7a]/10 px-3 py-1 text-sm font-bold text-[#63ff9b] lg:inline-flex">
-                  #{profile.public_profile_number || profile.ganker_user || "GKG"}
-                </span>
-
-                {(publicIsCreator || publicIsVip) && (
-                  <div className="ml-6 hidden shrink-0 flex-col items-start gap-2.5 lg:flex">
-                    {publicIsCreator && (
-                      <div className="flex items-center gap-2">
-                        <ShieldCheck
-                          className="text-zinc-300 drop-shadow-[0_0_12px_rgba(212,212,216,.45)]"
-                          size={28}
-                        />
-                        <span className="rounded-lg border border-zinc-300/45 bg-zinc-300/10 px-3 py-1 text-sm font-bold text-zinc-200 shadow-[0_0_16px_rgba(212,212,216,.16)]">
-                          GKG Creador
-                        </span>
-                      </div>
-                    )}
-
-                    {publicIsVip && (
-                      <div className="flex items-center gap-2">
-                        <BadgeCheck className="text-cyan-300 drop-shadow-[0_0_12px_rgba(103,232,249,.55)]" size={28} />
-                        <span className="rounded-lg border border-cyan-300/45 bg-cyan-300/10 px-3 py-1 text-sm font-bold text-cyan-200 shadow-[0_0_16px_rgba(34,211,238,.18)]">
-                          {vipBadgeLabel}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-zinc-300">
-                <span className={`h-2.5 w-2.5 rounded-full ${statusConfig.dot}`} />
-                <span className={statusConfig.text}>{statusConfig.label}</span>
-                <span className="text-zinc-500">|</span>
-                <span>{profile.ganker_user || "Usuario GKG"}</span>
-              </div>
-
-              {currentUser?.id !== profile.id && (
-                <div className="mt-5 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={handleBlockProfile}
-                    disabled={blockLoading}
-                    className="inline-flex items-center gap-2 rounded-2xl border border-red-500/45 bg-red-500/10 px-5 py-3 text-sm font-black text-red-200 transition hover:bg-red-500/20 disabled:opacity-60"
-                  >
-                    <Ban size={18} />
-                    {blockLoading ? "Bloqueando..." : "Bloquear perfil"}
-                  </button>
-
-                  {blockMessage && (
-                    <span className="rounded-2xl border border-[#1eff7a]/20 bg-[#021509] px-4 py-3 text-xs font-bold text-[#63ff9b]">
-                      {blockMessage}
-                    </span>
-                  )}
-                </div>
+        <div className="relative mx-auto max-w-6xl px-4 pb-4 text-center md:pb-7">
+          <ProfileTagPills tags={profileTags} className="mx-auto w-fit max-w-full !flex-nowrap overflow-x-auto whitespace-nowrap py-2 [&>span]:shrink-0 [scrollbar-width:none]" />
+          <div className="relative -mx-4 pt-[76px]">
+            <div className={`absolute inset-x-0 top-0 h-[140px] border-b md:rounded-2xl ${season === "november"
+              ? "border-[#914c29]/70 bg-gradient-to-b from-[#50291a] to-[#291810]"
+              : season === "christmas" ? "border-[#577eae]/60 bg-gradient-to-b from-[#1e385a] to-[#101e35]"
+              : "border-[#24643f]/70 bg-gradient-to-b from-[#143d27] to-[#081b11]"}`} />
+            {currentUser?.id !== profile.id && <button type="button"
+              title="Bloquear perfil" aria-label="Bloquear perfil" disabled={blockLoading}
+              className="absolute right-3 top-[101px] z-10 rounded-lg border border-red-400/60 bg-black/65 p-1.5 text-red-200 disabled:opacity-50"
+              onClick={() => {
+                if (!currentUser?.id || window.confirm("¿Quieres bloquear este perfil?")) void handleBlockProfile();
+              }}><Ban size={14} aria-hidden="true" /></button>}
+            <div className="relative mx-auto w-fit"><AvatarDisplay src={profile.avatar_url} alt={displayName} status={profile.presence_status} size="mobileProfile" /></div>
+          </div>
+          {blockMessage && <p role="status" className="mt-2 text-xs font-bold">{blockMessage}</p>}
+          <p className="mt-2 break-words text-xs font-bold text-zinc-300">{profile.ganker_user || "Usuario GKG"}</p>
+          <h1 className="mt-1 break-words text-[clamp(1.25rem,6vw,1.7rem)] font-black not-italic leading-tight md:text-4xl">{displayName}</h1>
+          <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs font-bold">
+            <span>Seguidores {publicStats.followers}</span><span>Siguiendo {publicStats.following}</span>
+          </div>
+          <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs font-bold">
+            <span>Premios {publicStats.premios || 0}</span><span>Sorteos ganados {publicStats.sorteos || 0}</span><span>Participaciones {publicStats.participaciones || 0}</span>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm font-black">
+            {showCountry && <span className="inline-flex items-center gap-1"><MapPin size={15} />País: {profile.country}</span>}
+            <span className="inline-flex items-center gap-2">
+              <span className="inline-flex items-center gap-1"><Clock size={15} />Estado: {statusConfig.label}</span>
+              {viewedId && viewedId !== viewerId && (
+                <button type="button" onClick={togglePublicFollow}
+                  aria-pressed={followReady ? isFollowing : undefined}
+                  title={isFollowing ? "Dejar de seguir" : undefined}
+                  disabled={followBusy || blockLoading || Boolean(viewerId && !followReady && !followError)}
+                  className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-black disabled:opacity-60 ${isFollowing
+                    ? "border-white/25 bg-black/25 text-white"
+                    : season === "november" ? "border-[#f78b44]/55 bg-[#f78b44]/15 text-[#ffae79]"
+                    : season === "christmas" ? "border-[#91c6ff]/55 bg-[#91c6ff]/15 text-[#b8dbff]"
+                    : "border-[#1eff7a]/50 bg-[#1eff7a]/10 text-[#63ff9b]"}`}>
+                  {followBusy ? "Guardando…" : isFollowing ? "Siguiendo" : followError && !followReady ? "Reintentar" : "Seguir"}
+                </button>
               )}
-
-              <div className="mt-6 grid grid-cols-[1fr_0.72fr] gap-3 md:block">
-                <div className="grid overflow-hidden rounded-2xl border border-[#1eff7a]/20 bg-[#020804]/55 backdrop-blur md:grid-cols-3">
-                  <StatItem icon={Trophy} value={publicStats.premios || 0} label="Premios" />
-                  <StatItem icon={Gift} value={publicStats.sorteos || 0} label="Sorteos ganados" />
-                  <StatItem icon={Ticket} value={publicStats.participaciones || 0} label="Participaciones" />
-                </div>
-
-                <div className="grid overflow-hidden rounded-2xl border border-[#1eff7a]/20 bg-[#020804]/55 backdrop-blur md:hidden">
-                  <div className="flex flex-col items-center justify-center border-b border-[#1eff7a]/15 p-3 text-center">
-                    <UsersRound className="mb-1 text-zinc-400" size={22} />
-                    <p className="text-[11px] text-zinc-400">Seguidores</p>
-                    <p className="text-lg font-black">{publicStats.followers}</p>
-                  </div>
-                  <div className="flex flex-col items-center justify-center p-3 text-center">
-                    <UsersRound className="mb-1 text-zinc-400" size={22} />
-                    <p className="text-[11px] text-zinc-400">Siguiendo</p>
-                    <p className="text-lg font-black">{publicStats.following}</p>
-                  </div>
-                </div>
-              </div>
-            </div>
+            </span>
+            {showBirthday && <span className="inline-flex items-center gap-1"><CalendarDays size={15} />Edad: {formatAgeFromBirthday(profile.birthday)}</span>}
+          </div>
+          {followError && <p role="status" className="mt-2 text-xs font-bold text-red-200">{followError}</p>}
+          {publicIsVip && <span className="mt-2 inline-block rounded-lg border border-cyan-300/45 px-2 py-1 text-xs font-bold text-cyan-200">{vipBadgeLabel}</span>}
+          <div className="mx-auto mt-4 grid max-w-lg grid-cols-2 gap-2" role="group" aria-label="Secciones del perfil">
+            {[["wall", "Muro"], ["interests", "Intereses del jugador"]].map(([key, label]) => (
+              <button key={key} type="button" aria-pressed={mobileSection === key} onClick={() => setMobileSection(key)}
+                className={`rounded-xl border px-2 py-2.5 text-sm font-black ${mobileSection === key ? "border-[#1eff7a]/50 bg-[#1eff7a]/10 text-[#63ff9b]" : "border-white/20 bg-black/20 text-white/80"}`}>{label}</button>
+            ))}
           </div>
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-7xl gap-5 px-4 py-6 lg:grid-cols-[360px_1fr]">
-        <aside className="space-y-5">
-          <Card>
-            <h2 className="mb-5 text-lg font-black">Información usuario</h2>
-            <div className="rounded-2xl border border-[#1eff7a]/15 bg-[#021509]/70 p-4">
-              <h3 className="text-xl font-black">{displayName}</h3>
-              <p className="mt-1 text-sm text-zinc-400">{profile.ganker_user || "Usuario GKG"}</p>
-              <ProfileTagPills tags={profileTags} className="mt-3" />
-            </div>
+      <section className="mx-auto max-w-6xl px-4 py-6">
 
-            <div className="mt-6 space-y-4 border-t border-[#1eff7a]/15 pt-5">
-              {showCountry && <InfoRow icon={MapPin} label="País" value={profile.country} />}
-              <InfoRow icon={Clock} label="Estado" value={statusConfig.label} />
-              {showBirthday && <InfoRow icon={CalendarDays} label="Edad" value={formatAgeFromBirthday(profile.birthday)} />}
-            </div>
-          </Card>
-
-          <PublicSpiritCollectionCard
-            profile={profile}
-            currentUser={currentUser}
-            supabase={supabase}
-          />
-
-          <Card className="hidden md:block">
-            <h2 className="mb-5 text-lg font-black">Seguidores</h2>
-            <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-[#1eff7a]/15">
-              <div className="border-r border-[#1eff7a]/15 p-4 text-center">
-                <UsersRound className="mx-auto mb-2 text-zinc-400" />
-                <p className="text-xs text-zinc-400">Seguidores</p>
-                <p className="text-xl font-black">{publicStats.followers}</p>
-              </div>
-              <div className="p-4 text-center">
-                <UsersRound className="mx-auto mb-2 text-zinc-400" />
-                <p className="text-xs text-zinc-400">Siguiendo</p>
-                <p className="text-xl font-black">{publicStats.following}</p>
-              </div>
-            </div>
-          </Card>
-        </aside>
-
-        <section className="space-y-5">
+        <section className="min-w-0 space-y-5">
+          <div hidden={mobileSection !== "wall"} className="gkg-public-wall mx-auto max-w-3xl">
+            {profile.id && <Card><GkgWall key={profile.id} mode="player" authorId={profile.id} season={season} quiet /></Card>}
+          </div>
+          <div className={mobileSection === "interests" ? "gkg-public-interests" : "hidden"}>
           <Card>
             <div className="mb-5 flex items-center justify-between">
               <h2 className="text-lg font-black">Intereses del jugador</h2>
-              <span className="text-sm font-bold text-[#63ff9b]">Ver todos</span>
+              <button type="button" className="text-sm font-bold text-[#63ff9b] md:hidden"
+                aria-expanded={showAllMobileInterests} onClick={() => setShowAllMobileInterests(value => !value)}>
+                {showAllMobileInterests ? "Mostrar menos" : "Ver todos"}
+              </button>
+              <span className="hidden text-sm font-bold text-[#63ff9b] md:inline">Ver todos</span>
             </div>
 
             <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
-              {publicInterests.map((game) => (
+              {publicInterests.map((game, index) => (
                 <a
                   key={game.title}
                   href={game.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group overflow-hidden rounded-2xl border border-[#1eff7a]/15 bg-[#020804]/70 transition hover:-translate-y-1 hover:border-[#1eff7a]/60 hover:shadow-[0_0_24px_rgba(30,255,122,.18)]"
+                  className={`${index >= 2 && !showAllMobileInterests ? "hidden md:block" : ""} group overflow-hidden rounded-2xl border border-[#1eff7a]/15 bg-[#020804]/70 transition hover:-translate-y-1 hover:border-[#1eff7a]/60 hover:shadow-[0_0_24px_rgba(30,255,122,.18)]`}
                 >
                   <div className={`relative h-36 overflow-hidden bg-gradient-to-br ${game.gradient}`}>
                     {game.image_url && (
@@ -1049,28 +1011,7 @@ export default function PublicProfilePage() {
             </div>
           </Card>
 
-          <Card>
-            <h2 className="mb-5 text-lg font-black">Actividad reciente</h2>
-            <div className="space-y-4">
-              {[
-                [Gift, publicStats.participaciones > 0 ? `tiene ${publicStats.participaciones} participación(es) en sorteos` : "aún no tiene participaciones registradas", "Sorteos"],
-                [BadgeCheck, publicIsVip ? `tiene insignia ${vipBadgeLabel} activa` : "es Miembro GKG sin VIP activo", "Membresía"],
-                [Zap, `aparece con estado ${statusConfig.label}`, "Estado actual"],
-              ].map(([Icon, title, time]) => (
-                <div key={title} className="flex items-center justify-between rounded-2xl border border-[#1eff7a]/15 bg-[#020804]/65 p-4">
-                  <div className="flex items-center gap-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#1eff7a]/10 text-[#1eff7a]">
-                      <Icon size={24} />
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-zinc-200">{displayName} {title}</p>
-                      <p className="text-xs text-zinc-500">{time}</p>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
+          </div>
         </section>
       </section>
       <button

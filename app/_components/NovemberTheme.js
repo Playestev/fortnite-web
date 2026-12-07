@@ -5,58 +5,98 @@ import { useEffect, useState } from "react";
 const themeKey = "gkg-shop-theme";
 const themeEvent = "gkg-shop-theme-change";
 
-export function NovemberThemeSync() {
+const localMonth = new Intl.DateTimeFormat("en-US", {
+  month: "numeric",
+  timeZone: "America/Ciudad_Juarez",
+});
+
+function getAvailableSeason(now = new Date()) {
+  const month = Number(localMonth.format(now));
+  return month === 11 ? "november" : month === 12 ? "christmas" : "default";
+}
+
+function normalizeSeason(value, available) {
+  return value === "default" ? "default" : available;
+}
+
+export function useSeasonTheme() {
+  const [selection, setSelection] = useState({ season: "november", available: "november" });
   useEffect(() => {
-    function sync(event) {
-      if (event?.type === themeEvent && typeof event.detail === "boolean") {
-        document.documentElement.dataset.gkgSeason = event.detail ? "november" : "classic";
-        return;
+    let preference;
+    const sync = (event) => {
+      if (event?.type === themeEvent) {
+        preference = event.detail;
+      } else {
+        if (event?.type === "storage" && event.key && event.key !== themeKey) return;
+        try { preference = window.localStorage.getItem(themeKey); } catch {}
       }
-      let autumn = true;
-      try { autumn = window.localStorage.getItem(themeKey) !== "default"; } catch {}
-      document.documentElement.dataset.gkgSeason = autumn ? "november" : "classic";
-    }
+      const available = getAvailableSeason();
+      const season = normalizeSeason(preference, available);
+      setSelection((previous) =>
+        previous.season === season && previous.available === available ? previous : { season, available }
+      );
+    };
     sync();
     window.addEventListener("storage", sync);
     window.addEventListener(themeEvent, sync);
+    window.addEventListener("focus", sync);
+    const clock = window.setInterval(sync, 15000);
     return () => {
       window.removeEventListener("storage", sync);
       window.removeEventListener(themeEvent, sync);
-      delete document.documentElement.dataset.gkgSeason;
+      window.removeEventListener("focus", sync);
+      window.clearInterval(clock);
     };
   }, []);
-  return null;
+  return [selection.season, (value) => {
+    const available = getAvailableSeason();
+    const next = normalizeSeason(value, available);
+    setSelection({ season: next, available });
+    try { window.localStorage.setItem(themeKey, next); } catch {}
+    window.dispatchEvent(new CustomEvent(themeEvent, { detail: next }));
+  }, selection.available];
+}
+
+export function NovemberThemeSync() {
+  const [season] = useSeasonTheme();
+  useEffect(() => {
+    document.documentElement.dataset.gkgSeason = season === "default" ? "classic" : season;
+    return () => { delete document.documentElement.dataset.gkgSeason; };
+  }, [season]);
+  if (season !== "christmas") return null;
+  return <div className="gkg-christmas-snow" aria-hidden="true">
+    {Array.from({ length: 28 }, (_, index) => (
+      <span key={index} style={{
+        left: `${(index * 37 + 3) % 100}%`,
+        fontSize: `${9 + (index * 7) % 13}px`,
+        animationDuration: `${10 + index % 9}s`,
+        animationDelay: `-${index * 1.63}s`,
+        "--snow-drift": index % 2 ? "50px" : "-42px",
+      }}>❄</span>
+    ))}
+  </div>;
 }
 
 export function useNovemberTheme() {
-  const [active, setActive] = useState(true);
-  useEffect(() => {
-    const syncTheme = () => {
-      try { setActive(window.localStorage.getItem(themeKey) !== "default"); } catch {}
-    };
-    syncTheme();
-    window.addEventListener("storage", syncTheme);
-    return () => window.removeEventListener("storage", syncTheme);
-  }, []);
-  return [active, () => {
-    const next = !active;
-    setActive(next);
-    try { window.localStorage.setItem(themeKey, next ? "november" : "default"); } catch {}
-    window.dispatchEvent(new CustomEvent(themeEvent, { detail: next }));
-  }];
+  return useSeasonTheme();
 }
 
 export function NovemberSwitch({ active, onToggle, english = false }) {
+  const [, , available] = useSeasonTheme();
+  if (available === "default") return null;
+  const enabled = active === available;
+  const christmas = available === "christmas";
   return (
     <div className="relative z-10 flex justify-center px-3 py-3">
-      <button type="button" role="switch" aria-checked={active} onClick={onToggle}
-        className="inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
-        style={active ? { color: "#ffb47d", borderColor: "#c86436", background: "#22110c" }
-          : { color: "#67ff9a", borderColor: "#398656", background: "#07140f" }}>
-        <span aria-hidden="true">🍂</span>
-        {english ? "November theme" : "Tema de noviembre"}
+      <button type="button" role="switch" aria-checked={enabled}
+        onClick={() => onToggle(enabled ? "default" : available)}
+        className="gkg-season-picker cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
+        <span aria-hidden="true">{christmas ? "❄️" : "🍂"}</span>
+        <span>{christmas
+          ? (english ? "Christmas theme" : "Tema de Navidad")
+          : (english ? "November theme" : "Tema de noviembre")}</span>
         <span aria-hidden="true" className="inline-flex h-4 w-8 items-center rounded-full p-0.5"
-          style={{ justifyContent: active ? "flex-end" : "flex-start", background: active ? "#f58a42" : "#37473e" }}>
+          style={{ justifyContent: enabled ? "flex-end" : "flex-start", background: enabled ? (christmas ? "#bd2644" : "#ed853c") : "#42564b" }}>
           <span className="h-3 w-3 rounded-full bg-white" />
         </span>
       </button>

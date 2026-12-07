@@ -4,6 +4,8 @@ import PwaServiceWorker from "@/components/PwaServiceWorker";
 import { NovemberThemeSync } from "./_components/NovemberTheme";
 import "./globals.css";
 import "./november-theme.css";
+import "./christmas-theme.css";
+import GkgGuide from "./_components/GkgGuide";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -64,6 +66,7 @@ export default function RootLayout({ children }) {
         <NovemberThemeSync />
         <PwaServiceWorker />
         {children}
+        <GkgGuide />
         <CookieNotice />
       </body>
     </html>

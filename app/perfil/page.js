@@ -1,6 +1,9 @@
 "use client";
 
 import { NovemberBackdrop, NovemberSwitch, useNovemberTheme } from "../_components/NovemberTheme";
+import ProfileXP from "../_components/ProfileXP";
+import ProfileMissions from "../_components/ProfileMissions";
+import GkgWall from "../_components/GkgWall";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -653,6 +656,7 @@ function getTabs(t) {
   return [
     { name: t.tabs.profile, key: "Perfil", icon: User },
     { name: t.tabs.community, key: "Comunidad", icon: UsersRound },
+    { name: "Muro Ganker Games", key: "Muro", icon: MessageCircle },
     ...(ESPIRITUS_VISIBLE
       ? [{ name: t.tabs.spirits || "Espíritus", key: "Espiritus", icon: Zap }]
       : []),
@@ -1291,8 +1295,8 @@ function MobileProfileTabsDrawer({ open, tabs, activeTab, onSelect, onClose }) {
       <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" onClick={onClose} />
 
       <div
-        className={`absolute right-0 top-0 h-full w-[86%] max-w-sm border-l border-[#1eff7a]/30 bg-[rgba(3,16,9,0.92)] p-5 shadow-[0_0_45px_rgba(21,216,99,0.16)] backdrop-blur-xl ${
-          isClosing ? "animate-[slideOutRight_220ms_ease-in]" : "animate-[slideInRight_220ms_ease-out]"
+        className={`absolute left-0 top-0 h-full w-[86%] max-w-sm overflow-y-auto border-r border-[#1eff7a]/30 bg-[rgba(3,16,9,0.92)] p-5 shadow-[0_0_45px_rgba(21,216,99,0.16)] backdrop-blur-xl ${
+          isClosing ? "animate-[gkgNavOutLeft_220ms_ease-in]" : "animate-[gkgNavInLeft_220ms_ease-out]"
         }`}
       >
         <div className="mb-6 flex items-center justify-between gap-4">
@@ -1354,8 +1358,9 @@ function MobileProfileTabsDrawer({ open, tabs, activeTab, onSelect, onClose }) {
   );
 }
 
-export default function PerfilPage() {
-  const [novemberTheme, toggleNovemberTheme] = useNovemberTheme();
+export default function PerfilPage({ wallView = false } = {}) {
+  const [season, setSeason] = useNovemberTheme();
+  const novemberTheme = season === "november";
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
 
@@ -1481,6 +1486,7 @@ export default function PerfilPage() {
   const [gkgUpdateActionLoading, setGkgUpdateActionLoading] = useState(false);
   const [showAllGkgUpdatesMobile, setShowAllGkgUpdatesMobile] = useState(false);
   const [showAllInterestsMobile, setShowAllInterestsMobile] = useState(false);
+  const [mobileProfileSection, setMobileProfileSection] = useState("wall");
   const [interestModalOpen, setInterestModalOpen] = useState(false);
   const [editingInterest, setEditingInterest] = useState(null);
   const [interestImageFile, setInterestImageFile] = useState(null);
@@ -1513,16 +1519,26 @@ export default function PerfilPage() {
   const accountRole = getBestAccountRole(profile);
   const isCreatorProfile = isCreatorAccount(accountRole);
   const canManageGiveaways = isCreatorProfile;
-  const tabs = canManageGiveaways
-    ? [
-        ...getTabs(t),
-        {
+  const tabs = [
+    ...getTabs(t),
+    { name: lang === "es" ? "Misiones" : "Missions", key: "Misiones", icon: Zap },
+    ...(canManageGiveaways ? [{
           name: lang === "es" ? "Creador" : "Creator",
           key: "Creador",
           icon: ShieldCheck,
-        },
-      ]
-    : getTabs(t);
+    }] : []),
+  ];
+  function selectProfileTab(key) {
+    if (key === "Muro") {
+      router.push("/muro");
+      return;
+    }
+    if (wallView) {
+      router.push(key === "Perfil" ? "/perfil" : `/perfil?tab=${encodeURIComponent(key)}`);
+      return;
+    }
+    setActiveTab(key);
+  }
   const configMenu = getConfigMenu(t);
   const activeDraftProfile = draftProfile || profile;
   const isProfileDeleted = Boolean(profile.deleted_at);
@@ -2553,6 +2569,7 @@ export default function PerfilPage() {
         "Sorteos",
         "Configuración",
         "Creador",
+        "Misiones",
       ];
 
       if (allowedTabs.includes(tab)) {
@@ -3787,8 +3804,19 @@ export default function PerfilPage() {
   }
 
   return (
-    <main data-gkg-theme={novemberTheme ? "november" : "default"} translate="no" className="gkg-mobile-shell relative isolate min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[radial-gradient(circle_at_top,_rgba(0,255,102,0.14),_transparent_24%),linear-gradient(180deg,#001f0b_0%,#001708_45%,#001207_100%)] text-white">
-      {novemberTheme ? <NovemberBackdrop /> : <GkgTwinkleBackground />}
+    <main data-gkg-theme={season} data-ganki-section={wallView ? "Muro" : activeTab} translate="no" className="gkg-mobile-shell relative isolate min-h-screen w-full max-w-[100vw] overflow-x-hidden bg-[radial-gradient(circle_at_top,_rgba(0,255,102,0.14),_transparent_24%),linear-gradient(180deg,#001f0b_0%,#001708_45%,#001207_100%)] text-white">
+      <style jsx global>{`
+        @media (prefers-reduced-motion: no-preference) {
+          .gkg-wall-enter:not([hidden]) { animation: gkgWallEnter .26s ease-out; }
+          .gkg-interests-enter { animation: gkgInterestsEnter .26s ease-out; }
+        }
+        @keyframes gkgNavInLeft { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+        @keyframes gkgNavOutLeft { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+        .gkg-wall-enter[hidden] { display: none; }
+        @keyframes gkgWallEnter { from { transform: translateX(-12%); opacity:.45; } }
+        @keyframes gkgInterestsEnter { from { transform: translateX(12%); opacity:.45; } }
+      `}</style>
+      {novemberTheme ? <NovemberBackdrop /> : season === "default" ? <GkgTwinkleBackground /> : null}
       <style jsx global>{`
         html,
         body {
@@ -3886,7 +3914,7 @@ export default function PerfilPage() {
             />
 
             <span className="inline shrink-0 text-[8px] font-black uppercase tracking-[0.18em] text-[#63ff9b] sm:text-xs sm:tracking-[0.35em]">
-              {t.profileLabel}
+              {wallView ? "Muro GKG" : t.profileLabel}
             </span>
           </div>
 
@@ -3935,7 +3963,7 @@ export default function PerfilPage() {
               supabase={supabase}
               userId={user?.id}
               onNavigateTab={(tabKey) => {
-                setActiveTab(tabKey);
+                selectProfileTab(tabKey);
                 setMobileTabsOpen(false);
 
                 if (typeof window !== "undefined") {
@@ -3959,7 +3987,7 @@ export default function PerfilPage() {
           </div>
         </div>
       </header>
-      <NovemberSwitch active={novemberTheme} onToggle={toggleNovemberTheme} english={lang === "en"} />
+      <NovemberSwitch active={season} onToggle={setSeason} english={lang === "en"} />
 
       {languageChanging && (
         <div className="fixed inset-0 z-[220] flex items-center justify-center bg-black/72 px-4 backdrop-blur-sm">
@@ -3989,7 +4017,7 @@ export default function PerfilPage() {
         type="button"
         onClick={() => setMobileTabsOpen(true)}
         aria-label="Abrir menú del perfil"
-        className={`fixed right-3 top-[64px] z-[70] flex h-12 w-12 items-center justify-center rounded-2xl border border-[#1eff7a]/35 bg-[#07140f]/95 text-[#67ff9a] shadow-[0_0_18px_rgba(21,216,99,0.16)] transition-all duration-300 hover:border-[#67ff9a] hover:bg-[#0b1f15] md:hidden ${
+        className={`fixed left-3 top-[64px] z-[70] flex h-12 w-12 items-center justify-center rounded-2xl border border-[#1eff7a]/35 bg-[#07140f]/95 text-[#67ff9a] shadow-[0_0_18px_rgba(21,216,99,0.16)] transition-all duration-300 hover:border-[#67ff9a] hover:bg-[#0b1f15] md:hidden ${
           showScrollTop ? "translate-y-0 scale-95 shadow-[0_0_26px_rgba(30,255,122,.26)]" : "translate-y-1 scale-100"
         }`}
         style={{ animation: "mobileMenuDrop 260ms ease-out" }}
@@ -4001,185 +4029,75 @@ export default function PerfilPage() {
         </span>
       </button>
 
-      <section className="relative overflow-hidden border-b border-[#0f3d22]">
+      {!wallView && <section className="relative overflow-hidden border-b border-[#0f3d22]">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_25%,rgba(30,255,122,0.22),transparent_30%),radial-gradient(circle_at_80%_10%,rgba(0,255,102,0.12),transparent_25%),linear-gradient(180deg,#06240f_0%,#001808_100%)]" />
         <div className="absolute inset-0 opacity-25 [background-image:linear-gradient(rgba(30,255,122,.08)_1px,transparent_1px),linear-gradient(90deg,rgba(30,255,122,.08)_1px,transparent_1px)] [background-size:42px_42px]" />
 
         <div className="relative mx-auto w-full max-w-7xl px-4 py-6 sm:py-8">
-          <div className="flex min-w-0 flex-col gap-5 lg:flex-row lg:items-end">
-            <div className="relative flex items-center gap-0 sm:block">
-              <AvatarDisplay
-                src={avatarSrc}
-                alt="Perfil GKG"
-                status={currentPresence}
-                size="lg"
-                uploading={avatarUploading}
-              />
-
-              {(isCreatorProfile || profileVipBadgeActive) && (
-                <div
-                  className="ml-0 flex flex-col items-start sm:hidden"
-                  style={{ marginLeft: "0.5cm", rowGap: "0.5cm" }}
-                >
-                  {isCreatorProfile && (
-                    <div className="flex items-center gap-2">
-                      <ShieldCheck
-                        className="text-zinc-300 drop-shadow-[0_0_12px_rgba(212,212,216,.45)]"
-                        size={26}
-                      />
-
-                      <span className="whitespace-nowrap rounded-lg border border-zinc-300/45 bg-zinc-300/10 px-3 py-1 text-xs font-black text-zinc-200 shadow-[0_0_16px_rgba(212,212,216,.16)]">
-                        GKG Creador
-                      </span>
-                    </div>
-                  )}
-
-                  {profileVipBadgeActive && (
-                    <div className="flex items-center gap-2">
-                      <BadgeCheck
-                        className="text-cyan-300 drop-shadow-[0_0_12px_rgba(103,232,249,.55)]"
-                        size={26}
-                      />
-
-                      <span className="whitespace-nowrap rounded-lg border border-cyan-300/45 bg-cyan-300/10 px-3 py-1 text-xs font-black text-cyan-200 shadow-[0_0_16px_rgba(34,211,238,.18)]">
-                        {profileVipBadgeLabel}
-                      </span>
-                    </div>
-                  )}
+          <div className="mb-4 min-w-0 text-center">
+            <MobileProfileCover key={user?.id || "guest"} userId={user?.id} supabase={supabase} season={season} english={lang === "en"} tags={profileTags}>
+              <MobilePresenceAvatar src={avatarSrc} status={currentPresence} t={t} season={season}
+                disabled={!user || avatarUploading} uploading={avatarUploading} onChange={handlePresenceChange} />
+            </MobileProfileCover>
+            <p className="mt-2 break-words text-xs font-bold text-zinc-300">{fortniteUser}</p>
+            <div className="mt-1 min-w-0">
+              <MobileProfileName name={displayName} />
+              <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs font-bold">
+                <span>{t.followers} {followersCount}</span>
+                <span>{t.following} {followingCount}</span>
+              </div>
+              <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs font-bold">
+                {stats.map(item => <span key={item.label}>{item.label} {item.value}</span>)}
+              </div>
+              <div className="mt-3 flex flex-wrap justify-center gap-x-3 gap-y-2 text-sm font-black">
+                {profile.country && profile.show_country !== false && <span className="inline-flex items-center gap-1"><MapPin size={15} />{t.country}: {profile.country}</span>}
+                <span className="inline-flex items-center gap-1"><Clock size={15} />{lang === "en" ? "Status" : "Estado"}: {getStatusLabel(currentPresence, t)}</span>
+                {profile.birthday && profile.show_birthday !== false && <span className="inline-flex items-center gap-1"><CalendarDays size={15} />{lang === "en" ? "Age" : "Edad"}: {formatAgeFromBirthday(profile.birthday)}</span>}
+              </div>
+              {activeTab === "Perfil" && (
+                <div className="mx-auto mt-4 grid max-w-lg grid-cols-2 gap-2" role="group" aria-label={lang === "en" ? "Profile sections" : "Secciones del perfil"}>
+                  {[["wall", lang === "en" ? "Wall" : "Muro"], ["interests", t.interests]].map(([id, label]) => (
+                    <button key={id} type="button" aria-pressed={mobileProfileSection === id}
+                      onClick={() => setMobileProfileSection(id)}
+                      className={`rounded-xl border px-2 py-2.5 text-sm font-black ${mobileProfileSection === id ? mobileProfilePalette(season) : "border-white/20 bg-black/20 text-white/80"}`}>
+                      {label}
+                    </button>
+                  ))}
                 </div>
               )}
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
-                <h1 className="gkg-mobile-text-safe max-w-full text-[2.15rem] font-black italic leading-[1.05] tracking-tight text-white drop-shadow-[4px_4px_0_rgba(0,0,0,.95)] sm:text-4xl md:text-5xl">
-                  {displayName}
-                </h1>
-
-
-                {(isCreatorProfile || profileVipBadgeActive) && (
-                  <div
-                    className="ml-0 hidden shrink-0 flex-col items-start sm:flex"
-                    style={{ marginLeft: "0.5cm", rowGap: "0.5cm" }}
-                  >
-                    {isCreatorProfile && (
-                      <div className="flex items-center gap-2">
-                        <ShieldCheck
-                          className="text-zinc-300 drop-shadow-[0_0_12px_rgba(212,212,216,.45)]"
-                          size={28}
-                        />
-
-                        <span className="rounded-lg border border-zinc-300/45 bg-zinc-300/10 px-3 py-1 text-sm font-bold text-zinc-200 shadow-[0_0_16px_rgba(212,212,216,.16)]">
-                          GKG Creador
-                        </span>
-                      </div>
-                    )}
-
-                    {profileVipBadgeActive && (
-                      <div className="flex items-center gap-2">
-                        <BadgeCheck className="text-cyan-300 drop-shadow-[0_0_12px_rgba(103,232,249,.55)]" size={28} />
-
-                        <span className="rounded-lg border border-cyan-300/45 bg-cyan-300/10 px-3 py-1 text-sm font-bold text-cyan-200 shadow-[0_0_16px_rgba(34,211,238,.18)]">
-                          {profileVipBadgeLabel}
-                        </span>
-                      </div>
-                    )}
-                  </div>
+              {(profileVipBadgeActive || avatarUploading) && <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+                {profileVipBadgeActive && (
+                  <span className="rounded-lg border border-cyan-300/45 px-2 py-1 text-xs font-bold text-cyan-200">{profileVipBadgeLabel}</span>
                 )}
-              </div>
-
-              <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 text-sm text-zinc-300 sm:text-base">
-                <StatusSelector
-                  status={currentPresence}
-                  t={t}
-                  disabled={!user}
-                  onChange={handlePresenceChange}
-                />
-
-                <span className="text-zinc-500">|</span>
-                <span className="min-w-0 truncate">{fortniteUser}</span>
-
-                {avatarUploading && (
-                  <span className="text-xs font-bold text-[#63ff9b]">
-                    {t.uploadingAvatar}
-                  </span>
-                )}
-              </div>
-
-              {activeTab === "Perfil" && (
-                <>
-                  <div className="mt-6 grid w-full max-w-full grid-cols-[1.15fr_.85fr] gap-3 md:hidden">
-                    <div className="overflow-hidden rounded-2xl border border-[#1eff7a]/20 bg-[#020804]/55 backdrop-blur">
-                      {stats.map((item) => {
-                        const Icon = item.icon;
-
-                        return (
-                          <div
-                            key={item.label}
-                            className="flex items-center gap-3 border-b border-[#1eff7a]/12 p-3 last:border-b-0"
-                          >
-                            <Icon className="shrink-0 text-[#1eff7a]" size={24} />
-                            <div className="min-w-0">
-                              <p className="text-lg font-black">{item.value}</p>
-                              <p className="text-[11px] leading-tight text-zinc-400">{item.label}</p>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="overflow-hidden rounded-2xl border border-[#1eff7a]/20 bg-[#020804]/55 backdrop-blur">
-                      <div className="border-b border-[#1eff7a]/12 p-3 text-center">
-                        <UsersRound className="mx-auto mb-1 text-zinc-400" size={20} />
-                        <p className="text-[11px] leading-tight text-zinc-400">{t.followers}</p>
-                        <p className="text-lg font-black">{followersCount}</p>
-                      </div>
-
-                      <div className="p-3 text-center">
-                        <UsersRound className="mx-auto mb-1 text-zinc-400" size={20} />
-                        <p className="text-[11px] leading-tight text-zinc-400">{t.following}</p>
-                        <p className="text-lg font-black">{followingCount}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-6 hidden w-full max-w-full grid-cols-3 overflow-hidden rounded-2xl border border-[#1eff7a]/20 bg-[#020804]/55 backdrop-blur md:grid">
-                    {stats.map((item) => {
-                      const Icon = item.icon;
-
-                      return (
-                        <div
-                          key={item.label}
-                          className="flex items-center gap-3 border-r border-[#1eff7a]/12 p-4 last:border-r-0"
-                        >
-                          <Icon className="text-[#1eff7a]" size={28} />
-                          <div>
-                            <p className="text-xl font-black">{item.value}</p>
-                            <p className="text-xs text-zinc-400">{item.label}</p>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
+                {avatarUploading && <span className="text-xs font-bold">{t.uploadingAvatar}</span>}
+              </div>}
             </div>
           </div>
-        </div>
-      </section>
 
-      <section className="sticky top-0 z-[55] hidden w-full max-w-[100vw] overflow-visible border-b border-[#0f3d22] bg-[#020804]/95 backdrop-blur-xl md:block">
+          {activeTab === "Perfil" && (
+            <div className="mx-auto max-w-3xl">
+              <div className="md:[&>*]:mx-auto">
+              <ProfileXP supabase={supabase} userId={user?.id} ready={!loading}
+                firstName={profile.first_name} lastName={profile.last_name}
+                username={profile.ganker_user} avatar={profile.avatar_url} english={lang === "en"} />
+              </div>
+            </div>
+          )}
+        </div>
+      </section>}
+
+      <section className="hidden w-full max-w-[100vw] overflow-visible border-b border-[#0f3d22] bg-[#020804]/95 backdrop-blur-xl md:block">
         <div className="mx-auto w-full max-w-7xl px-3 sm:px-4">
           <div className="flex gap-4 overflow-x-auto">
             {tabs.map((tab) => {
               const Icon = tab.icon;
-              const active = activeTab === tab.key;
+              const active = (wallView ? "Muro" : activeTab) === tab.key;
 
               return (
                 <button
                   key={tab.key}
                   type="button"
-                  onClick={() => setActiveTab(tab.key)}
+                  onClick={() => selectProfileTab(tab.key)}
                   className={`flex shrink-0 items-center gap-2 border-b-2 px-6 py-4 text-sm font-bold transition ${
                     active
                       ? "border-[#1eff7a] text-[#63ff9b]"
@@ -4198,11 +4116,19 @@ export default function PerfilPage() {
       <MobileProfileTabsDrawer
         open={mobileTabsOpen}
         tabs={tabs}
-        activeTab={activeTab}
-        onSelect={setActiveTab}
+        activeTab={wallView ? "Muro" : activeTab}
+        onSelect={selectProfileTab}
         onClose={() => setMobileTabsOpen(false)}
       />
 
+      {wallView ? (
+        <GkgWall mode="wall" season={season} embedded />
+      ) : <>
+      {activeTab === "Perfil" && (
+        <div hidden={mobileProfileSection !== "wall"} className="gkg-wall-enter mx-auto mt-4 w-full max-w-3xl px-4">
+          <Card><GkgWall mode="profile" season={season} /></Card>
+        </div>
+      )}
       {!showScrollTop && (
         <button
           type="button"
@@ -4233,82 +4159,7 @@ export default function PerfilPage() {
 
       {activeTab === "Perfil" && (
         <>
-          <section className="mx-auto grid max-w-7xl items-stretch gap-4 px-3 py-4 sm:px-4 sm:py-6 lg:grid-cols-3">
-            <Card className="h-full">
-              <h2 className="mb-5 text-lg font-black drop-shadow-[2px_2px_0_rgba(0,0,0,.9)]">
-                {t.playerInfo}
-              </h2>
-
-              <div className="rounded-2xl border border-[#1eff7a]/15 bg-[#021509]/70 p-4">
-                <h3 className="line-clamp-2 text-xl font-black leading-tight">{displayName}</h3>
-                <p className="mt-1 text-sm text-zinc-400">{fortniteUser}</p>
-
-                <ProfileTagPills tags={profileTags} className="mt-3" />
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <span className="rounded-xl border border-[#1eff7a]/15 bg-[#1eff7a]/10 px-3 py-2 text-xs font-bold text-[#63ff9b]">
-                    {t.ownProfile}
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={scrollToCommunity}
-                    className="rounded-xl border border-[#1eff7a]/35 bg-[#1eff7a]/12 px-3 py-2 text-xs font-bold text-[#63ff9b] transition hover:border-[#1eff7a] hover:bg-[#1eff7a]/20 hover:text-white"
-                  >
-                    {t.followPlayers}
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-6 space-y-4 border-t border-[#1eff7a]/15 pt-5 text-sm text-zinc-300">
-                {profile.country && profile.show_country !== false && (
-                  <InfoRow
-                    icon={MapPin}
-                    label={t.country}
-                    value={profile.country}
-                  />
-                )}
-                <InfoRow
-                  icon={Clock}
-                  label={t.status}
-                  value={
-                    currentPresence === "online"
-                      ? t.statusOnline
-                      : currentPresence === "away"
-                        ? t.statusAway
-                        : t.statusOffline
-                  }
-                />
-                {profile.birthday && profile.show_birthday !== false && (
-                  <InfoRow
-                    icon={CalendarDays}
-                    label={lang === "es" ? "Edad" : "Age"}
-                    value={formatAgeFromBirthday(activeDraftProfile.birthday)}
-                  />
-                )}
-              </div>
-            </Card>
-
-            <Card className="hidden h-full md:block">
-              <h2 className="mb-5 text-lg font-black">{t.redGkg}</h2>
-
-              <div className="grid overflow-hidden rounded-2xl border border-[#1eff7a]/15 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                <div className="border-[#1eff7a]/15 p-5 text-center sm:border-r lg:border-b lg:border-r-0 xl:border-b-0 xl:border-r">
-                  <UsersRound className="mx-auto mb-2 text-zinc-400" />
-                  <p className="text-xs text-zinc-400">{t.followers}</p>
-                  <p className="text-2xl font-black">{followersCount}</p>
-                </div>
-
-                <div className="p-5 text-center">
-                  <UsersRound className="mx-auto mb-2 text-zinc-400" />
-                  <p className="text-xs text-zinc-400">{t.following}</p>
-                  <p className="text-2xl font-black">{followingCount}</p>
-                </div>
-              </div>
-            </Card>
-          </section>
-
-          <section className="mx-auto max-w-7xl px-4 pb-6">
+          <section className={`mx-auto max-w-7xl px-4 pb-6 ${mobileProfileSection === "interests" ? "gkg-interests-enter pt-4" : "hidden"}`}>
             <Card>
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-lg font-black">{t.interests}</h2>
@@ -4404,43 +4255,13 @@ export default function PerfilPage() {
             </Card>
           </section>
 
-          <section className="mx-auto max-w-7xl px-4 pb-6">
-            <Card>
-              <h2 className="mb-5 text-lg font-black">{t.recentActivity}</h2>
-
-              <div className="space-y-4">
-                {liveActivityFeed.map((item) => {
-                  const Icon = item.icon;
-
-                  return (
-                    <div
-                      key={item.title}
-                      className="flex items-center justify-between rounded-2xl border border-[#1eff7a]/15 bg-[#020804]/65 p-4"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#1eff7a]/10 text-[#1eff7a]">
-                          <Icon size={24} />
-                        </div>
-
-                        <div>
-                          <p className="text-sm font-semibold text-zinc-200">
-                            {displayName} {item.title}
-                          </p>
-                          <p className="text-xs text-zinc-500">{item.time}</p>
-                        </div>
-                      </div>
-
-                      <ChevronRight className="text-zinc-500" size={20} />
-                    </div>
-                  );
-                })}
-              </div>
-            </Card>
-          </section>
-
         </>
       )}
 
+
+      {activeTab === "Misiones" && (
+        <ProfileMissions supabase={supabase} userId={user?.id} ready={!loading} english={lang === "en"} />
+      )}
 
       {activeTab === "Comunidad" && (
 
@@ -5800,6 +5621,7 @@ export default function PerfilPage() {
           </div>
         </div>
       )}
+      </>}
     </main>
   );
 }
@@ -9600,12 +9422,238 @@ function StatusSelector({ status, t, onChange, disabled = false }) {
   );
 }
 
+function MobileProfileName({ name }) {
+  const heading = useRef(null);
+
+  useEffect(() => {
+    const node = heading.current;
+    if (!node) return;
+    const fit = () => {
+      if (!node.clientWidth) return;
+      let size = 27;
+      node.style.fontSize = `${size}px`;
+      while (size > 11 && node.scrollWidth > node.clientWidth) {
+        size -= 1;
+        node.style.fontSize = `${size}px`;
+      }
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(node.parentElement);
+    return () => observer.disconnect();
+  }, [name]);
+
+  return <h1 ref={heading} title={name} className="truncate pb-0.5 text-center text-xl font-black not-italic leading-tight tracking-tight">{name}</h1>;
+}
+
+function mobileProfilePalette(season) {
+  if (season === "november") return "border-[#914c29] bg-[#291810] text-[#ffddc3]";
+  if (season === "christmas") return "border-[#577eae] bg-[#101e35] text-[#e1edff]";
+  return "border-[#24643f] bg-[#081b11] text-[#dcffe9]";
+}
+
+function MobileProfileCover({ userId, supabase, season, english, tags, children }) {
+  const dialog = useRef(null);
+  const input = useRef(null);
+  const cover = useRef(null);
+  const [aspect, setAspect] = useState(3);
+  const [image, setImage] = useState(null);
+  const [zoom, setZoom] = useState(1);
+  const [x, setX] = useState(50);
+  const [y, setY] = useState(50);
+  const [adjusted, setAdjusted] = useState(false);
+  const preview = useRef(null);
+  const revision = useRef(0);
+  const [saved, setSaved] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const path = userId ? `${userId}/cover` : null;
+  const tr = (es, en) => english ? en : es;
+  const palette = mobileProfilePalette(season);
+
+  useEffect(() => {
+    if (!path) return;
+    let active = true;
+    const load = async () => {
+      const requestRevision = revision.current;
+      try {
+        const { data } = await supabase.storage.from("gkg-profile-covers").download(path);
+        if (active && data && requestRevision === revision.current) setSaved(data);
+      } catch { /* Leave the default cover when unavailable. */ }
+    };
+    void load();
+    return () => { active = false; };
+  }, [supabase, path]);
+
+  const [savedUrl, setSavedUrl] = useState("");
+  const [draftUrl, setDraftUrl] = useState("");
+  useEffect(() => {
+    const url = saved ? URL.createObjectURL(saved) : "";
+    setSavedUrl(url);
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [saved]);
+  useEffect(() => {
+    const url = draft ? URL.createObjectURL(draft) : "";
+    setDraftUrl(url);
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [draft]);
+
+  const source = draftUrl || savedUrl;
+  useEffect(() => {
+    setImage(null);
+    if (!source) return;
+    let active = true;
+    const next = new Image();
+    next.onload = () => { if (active) setImage(next); };
+    next.onerror = () => {
+      if (active) setMessage(english ? "This image could not be opened." : "No se pudo abrir esta imagen.");
+    };
+    next.src = source;
+    return () => { active = false; };
+  }, [source, english]);
+
+  useEffect(() => {
+    const canvas = preview.current;
+    if (!image || !canvas) return;
+    const width = canvas.width;
+    const height = canvas.height;
+    const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight) * zoom;
+    const w = image.naturalWidth * scale;
+    const h = image.naturalHeight * scale;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    context.clearRect(0, 0, width, height);
+    context.imageSmoothingQuality = "high";
+    context.drawImage(image, (width - w) * x / 100, (height - h) * y / 100, w, h);
+  }, [image, zoom, x, y, aspect]);
+
+  async function save(event) {
+    event.preventDefault();
+    if ((!draft && !adjusted) || !image || !preview.current || !path || busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const cropped = await new Promise(resolve => preview.current.toBlob(resolve, "image/webp", 0.96));
+      if (!cropped || cropped.size > 5242880) throw new Error("Invalid cover");
+      const { error } = await supabase.storage.from("gkg-profile-covers").upload(path, cropped, {
+        upsert: true, contentType: cropped.type, cacheControl: "0",
+      });
+      if (error) throw error;
+      revision.current += 1;
+      setSaved(cropped);
+      dialog.current?.close();
+    } catch {
+      setMessage(tr("No se pudo guardar la portada. Intenta de nuevo.", "The cover could not be saved. Try again."));
+    } finally { setBusy(false); }
+  }
+
+  return <>
+    <div className="-mt-6 sm:-mt-8">
+      <ProfileTagPills tags={tags} singleLine />
+    </div>
+    <div className="relative -mx-4 pt-[76px] md:mx-auto md:max-w-3xl md:pt-[156px]">
+      <div ref={cover} className={`absolute inset-x-0 top-0 h-[140px] overflow-hidden border-b md:h-[220px] md:rounded-2xl ${palette}`}>
+        {savedUrl && <img src={savedUrl} alt="" className="h-full w-full object-cover" />}
+      </div>
+      {userId && <button type="button" aria-haspopup="dialog" aria-label={tr("Editar portada", "Edit cover")}
+        className={`absolute right-3 top-[101px] z-10 rounded-lg border p-1.5 md:top-[181px] ${palette}`}
+        onClick={() => {
+          const box = cover.current;
+          if (box?.clientHeight) setAspect(box.clientWidth / box.clientHeight);
+          dialog.current?.showModal();
+        }}><Camera size={14} /></button>}
+      <div className="relative">{children}</div>
+    </div>
+    <dialog ref={dialog} aria-label={tr("Portada del perfil", "Profile cover")}
+      className={`fixed inset-0 m-auto max-h-[85dvh] w-[90vw] max-w-md overflow-y-auto rounded-2xl border p-4 text-center shadow-2xl backdrop:bg-black/65 ${palette}`}
+      onCancel={event => { if (busy) event.preventDefault(); }}
+      onClose={() => { setDraft(null); setZoom(1); setX(50); setY(50); setAdjusted(false); setMessage(""); if (input.current) input.current.value = ""; }}>
+      <form onSubmit={save} className="grid gap-3">
+        <h2 className="text-lg font-black">{tr("Portada del perfil", "Profile cover")}</h2>
+        {source ? <canvas ref={preview} width={1536} height={Math.max(1, Math.round(1536 / aspect))}
+          role="img" aria-label={tr("Vista previa de la portada", "Cover preview")}
+          className="block w-full rounded-xl bg-black/25" /> :
+          <div className="rounded-xl border border-white/20 p-5 text-sm">{tr("Sin portada personalizada", "No custom cover")}</div>}
+        {image && <fieldset disabled={busy} className="grid gap-2 text-left text-xs font-bold">
+          {[
+            ["Zoom", zoom, setZoom, 1, 3, 0.05],
+            [tr("Mover arriba / abajo", "Move up / down"), 100 - y, value => setY(100 - value), 0, 100, 1],
+            [tr("Mover izquierda / derecha", "Move left / right"), 100 - x, value => setX(100 - value), 0, 100, 1],
+          ].map(([label, value, update, min, max, step]) => (
+            <label key={label} className="grid gap-1">{label}
+              <input type="range" min={min} max={max} step={step} value={value} className="w-full accent-current"
+                onChange={event => { update(Number(event.target.value)); setAdjusted(true); }} />
+            </label>
+          ))}
+        </fieldset>}
+        <button type="button" disabled={busy} onClick={() => input.current?.click()}
+          className="mx-auto rounded-xl border border-white/25 px-4 py-2 text-sm font-black">{tr("Subir portada", "Upload cover")}</button>
+          <input ref={input} type="file" hidden disabled={busy} accept="image/jpeg,image/png,image/webp"
+            onChange={event => {
+              const file = event.target.files?.[0];
+              const valid = file && ["image/jpeg", "image/png", "image/webp"].includes(file.type) && file.size <= 5242880;
+              if (valid) {
+                setDraft(file);
+                setImage(null);
+                setZoom(1); setX(50); setY(50); setAdjusted(false);
+              }
+              setMessage(file && !valid ? tr("Elige una imagen de hasta 5 MB.", "Choose an image up to 5 MB.") : "");
+              if (file && !valid) event.target.value = "";
+            }} />
+        {message && <p role="alert" className="text-sm">{message}</p>}
+        <div className="flex justify-center gap-2">
+          <button type="button" disabled={busy} onClick={() => dialog.current?.close()} className="rounded-xl border border-white/25 px-3 py-2 text-sm font-bold">{tr("Cerrar", "Close")}</button>
+          <button type="submit" disabled={busy || !image || (!draft && !adjusted)} className="rounded-xl bg-white/15 px-3 py-2 text-sm font-black disabled:opacity-45">{busy ? tr("Guardando…", "Saving…") : tr("Guardar portada", "Save cover")}</button>
+        </div>
+      </form>
+    </dialog>
+  </>;
+}
+
+function MobilePresenceAvatar({ src, status, t, season, disabled, uploading, onChange }) {
+  const dialog = useRef(null);
+  const options = [["online", t.statusOnline], ["offline", t.statusOffline], ["away", t.statusAway]];
+  const currentLabel = options.find(([value]) => value === status)?.[1] ?? t.statusOffline;
+
+  return (
+    <>
+      <div className="mx-auto w-fit">
+        <AvatarDisplay src={src} alt="Perfil GKG" size="profileMobile" status={status} uploading={uploading}
+          actionLabel={`${t.changeStatus}: ${currentLabel}`} actionDisabled={disabled}
+          onClick={() => dialog.current?.showModal()} />
+      </div>
+      <dialog ref={dialog} aria-label={t.changeStatus}
+        className={`fixed inset-0 m-auto w-[90vw] max-w-xs rounded-2xl border p-4 shadow-2xl backdrop:bg-black/65 ${mobileProfilePalette(season)}`}
+        onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
+        <div className="relative flex min-h-9 items-center justify-center px-9">
+          <h2 className="text-center text-base font-black">{t.changeStatus}</h2>
+          <button type="button" aria-label={t.changeStatus === "Cambiar estado" ? "Cerrar" : "Close"}
+            className="absolute right-0 rounded-lg p-2 hover:bg-white/10" onClick={() => dialog.current?.close()}><X size={18} /></button>
+        </div>
+        <div className="mt-2 grid gap-2">
+          {options.map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={status === value}
+              className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-bold hover:bg-white/15 ${status === value ? "border-white/40 bg-white/10" : "border-white/15"}`}
+              onClick={() => { dialog.current?.close(); if (!disabled && status !== value) void onChange(value); }}>
+              <span className={`h-2.5 w-2.5 rounded-full ${getPresenceConfig(value).dot}`} aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </div>
+      </dialog>
+    </>
+  );
+}
+
 function AvatarDisplay({
   src,
   alt,
   status = "offline",
   size = "lg",
   onClick,
+  actionLabel,
+  actionDisabled = false,
   uploading = false,
   vip = false,
 }) {
@@ -9631,6 +9679,10 @@ function AvatarDisplay({
       icon: 40,
       camera: "h-7 w-7",
       cameraIcon: 14,
+    },
+    profileMobile: {
+      wrapper: "h-32 w-32",
+      icon: 60,
     },
     lg: {
       wrapper: "h-36 w-36",
@@ -9674,7 +9726,7 @@ function AvatarDisplay({
         </div>
       )}
 
-      {onClick && (
+      {onClick && !actionLabel && (
         <span
           className={`absolute bottom-0 right-0 flex items-center justify-center rounded-full border-2 border-[#020804] bg-[#1eff7a] text-black transition group-hover:scale-110 ${currentSize.camera}`}
         >
@@ -9700,7 +9752,9 @@ function AvatarDisplay({
       <button
         type="button"
         onClick={onClick}
-        disabled={uploading}
+        disabled={uploading || actionDisabled}
+        aria-label={actionLabel}
+        aria-haspopup={actionLabel ? "dialog" : undefined}
         style={vipAvatarStyle}
         className={`${baseClassName} hover:scale-[1.03] disabled:cursor-default`}
         title={alt}
@@ -9752,15 +9806,15 @@ function Legend({ color, label, value }) {
   );
 }
 
-function ProfileTagPills({ tags = [], className = "" }) {
+function ProfileTagPills({ tags = [], className = "", singleLine = false }) {
   if (!tags.length) return null;
 
   return (
-    <div className={`flex flex-wrap gap-2 ${className}`}>
+    <div className={`flex gap-2 ${singleLine ? "mx-auto w-fit max-w-full flex-nowrap overflow-x-auto whitespace-nowrap px-1 py-2 [scrollbar-width:none]" : "flex-wrap"} ${className}`}>
       {tags.map((tag, index) => (
         <span
           key={tag.id || tag.tag_text}
-          className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-black transition hover:scale-[1.02] ${getTagColorClasses(tag, index)}`}
+          className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-black transition hover:scale-[1.02] ${singleLine ? "shrink-0" : ""} ${getTagColorClasses(tag, index)}`}
         >
           <Tag size={12} />
           {tag.tag_text}
