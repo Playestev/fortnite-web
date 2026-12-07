@@ -12,6 +12,7 @@ const CART_STORAGE_KEY = "gkg-cart";
 const SHOP_SNAPSHOT_KEY = "gkg-shop-snapshot-v4";
 const SHOP_RECENT_GONE_KEY = "gkg-shop-recent-gone-v4";
 const VB_TO_LOCAL_RATE = 0.10;
+const ENABLE_FEATURED_VBUCKS_BUTTON = false;
 const AUTO_ROTATE_MS = 10000;
 const PRODUCT_IMAGE_LOAD_TIMEOUT_MS = 12000;
 const PRODUCT_IMAGE_MAX_FAILURES = 4;
@@ -5210,6 +5211,7 @@ export default function Home() {
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-3">
+                {ENABLE_FEATURED_VBUCKS_BUTTON ? (
                 <Link
                   href="/vbucks"
                   aria-label="paVos"
@@ -5220,6 +5222,16 @@ export default function Home() {
                     PaVos
                   </span>
                 </Link>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    title="PaVos no disponible temporalmente"
+                    className="flex h-12 w-[112px] cursor-not-allowed items-center justify-center rounded-2xl border-2 border-white/25 bg-white/5 px-3 text-[21px] font-black text-white/55"
+                  >
+                    PaVos
+                  </button>
+                )}
 
                 <button
                   type="button"
