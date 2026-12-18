@@ -4,6 +4,10 @@ import { NovemberBackdrop, NovemberSwitch, useNovemberTheme } from "../_componen
 import ProfileXP from "../_components/ProfileXP";
 import ProfileMissions from "../_components/ProfileMissions";
 import GkgWall from "../_components/GkgWall";
+import GkgTileDrawer, { GkgIslandMenuLink, GkgNavigationTile } from "../_components/GkgTileDrawer";
+import { GkgCloseIcon, GkgProfileIcon, GkgSessionIcon } from "../_components/GkgIcons";
+import { CouponCreator, CouponRewards, ReferenceCreator, ReferenceNamePreference, shopHttp } from "../_components/GkgShopPrograms";
+import { prepareReferencePhoto } from "../_lib/gkgReferencePhotoClient";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -40,7 +44,6 @@ import {
   Ban,
   History,
   Heart,
-  LogOut,
   RotateCcw,
   Send,
   Trophy,
@@ -75,6 +78,7 @@ const translations = {
     tabs: {
       profile: "Perfil",
       community: "Comunidad",
+      wall: "Muro",
       spirits: "Espíritus",
       prizes: "Premios",
       giveaways: "Sorteos",
@@ -163,7 +167,7 @@ const translations = {
     blockSaved: "Lista de bloqueados actualizada.",
     tagsTitle: "Etiquetas del perfil",
     tagsDesc: "Agrega etiquetas cortas para mostrar tus gustos en tu perfil privado y público.",
-    tagsLimitNormal: "Los perfiles normales pueden agregar hasta 3 etiquetas. Los VIP pueden agregar hasta 6.",
+    tagsLimitNormal: "Puedes agregar hasta 3 etiquetas a tu perfil.",
     tagPlaceholder: "Ej. Fortnite, Juegos, Leer libros...",
     tagSaved: "Etiqueta guardada correctamente.",
     tagDeleted: "Etiqueta eliminada correctamente.",
@@ -273,6 +277,7 @@ const translations = {
     tabs: {
       profile: "Profile",
       community: "Community",
+      wall: "Wall",
       spirits: "Spirits",
       prizes: "Prizes",
       giveaways: "Giveaways",
@@ -361,7 +366,7 @@ const translations = {
     blockSaved: "Blocked users updated.",
     tagsTitle: "Profile tags",
     tagsDesc: "Add short tags to show your interests on your private and public profile.",
-    tagsLimitNormal: "Normal profiles can add up to 3 tags. VIP users can add up to 6.",
+    tagsLimitNormal: "You can add up to 3 tags to your profile.",
     tagPlaceholder: "Ex. Fortnite, Gaming, Reading books...",
     tagSaved: "Tag saved successfully.",
     tagDeleted: "Tag deleted successfully.",
@@ -654,13 +659,13 @@ const countries = [
 
 function getTabs(t) {
   return [
-    { name: t.tabs.profile, key: "Perfil", icon: User },
+    { name: t.tabs.profile, key: "Perfil", icon: GkgProfileIcon },
     { name: t.tabs.community, key: "Comunidad", icon: UsersRound },
-    { name: "Muro Ganker Games", key: "Muro", icon: MessageCircle },
+    { name: t.tabs.wall, key: "Muro", icon: MessageCircle },
+    { name: "Ganker Island", key: "GankerIsland", island: true },
     ...(ESPIRITUS_VISIBLE
       ? [{ name: t.tabs.spirits || "Espíritus", key: "Espiritus", icon: Zap }]
       : []),
-    { name: "VIP", key: "VIP", icon: Crown },
     { name: t.tabs.prizes, key: "Premios", icon: Trophy },
     { name: t.tabs.giveaways, key: "Sorteos", icon: Gift },
     { name: t.tabs.settings, key: "Configuración", icon: Settings },
@@ -1267,95 +1272,12 @@ function getDailyActivityScore(profile) {
   return score;
 }
 
-function MobileProfileTabsDrawer({ open, tabs, activeTab, onSelect, onClose }) {
-  const [shouldRender, setShouldRender] = useState(open);
-  const [isClosing, setIsClosing] = useState(false);
-
-  useEffect(() => {
-    let timeoutId;
-
-    if (open) {
-      setShouldRender(true);
-      setIsClosing(false);
-    } else if (shouldRender) {
-      setIsClosing(true);
-      timeoutId = setTimeout(() => {
-        setShouldRender(false);
-        setIsClosing(false);
-      }, 220);
-    }
-
-    return () => clearTimeout(timeoutId);
-  }, [open, shouldRender]);
-
-  if (!shouldRender) return null;
-
-  return (
-    <div className="fixed inset-0 z-[140] md:hidden">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" onClick={onClose} />
-
-      <div
-        className={`absolute left-0 top-0 h-full w-[86%] max-w-sm overflow-y-auto border-r border-[#1eff7a]/30 bg-[rgba(3,16,9,0.92)] p-5 shadow-[0_0_45px_rgba(21,216,99,0.16)] backdrop-blur-xl ${
-          isClosing ? "animate-[gkgNavOutLeft_220ms_ease-in]" : "animate-[gkgNavInLeft_220ms_ease-out]"
-        }`}
-      >
-        <div className="mb-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <img
-              src="/gankergames-header-logo.png"
-              alt="Logo de Ganker Games"
-              className="h-12 w-auto max-w-[180px] object-contain drop-shadow-[0_0_12px_rgba(30,255,122,.40)]"
-            />
-
-            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#67ff9a]">
-              Perfil
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-2xl border border-[#1eff7a]/35 bg-[#07140f]/86 px-4 py-3 text-sm font-black text-white shadow-[0_0_18px_rgba(21,216,99,0.10)] transition hover:border-[#67ff9a] hover:text-[#67ff9a]"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div className="grid gap-3">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.key;
-
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => {
-                  onSelect(tab.key);
-                  onClose();
-                  if (typeof window !== "undefined") {
-                    window.setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 60);
-                  }
-                }}
-                className={`flex items-center justify-between rounded-2xl px-4 py-4 text-left text-base font-black transition ${
-                  active
-                    ? "border border-[#1eff7a] bg-[#1eff7a] text-black shadow-[0_0_22px_rgba(21,216,99,0.22)]"
-                    : "border border-[#1eff7a]/20 bg-[#07140f]/88 text-white hover:border-[#67ff9a] hover:text-[#67ff9a]"
-                }`}
-              >
-                <span className="flex items-center gap-3">
-                  <Icon size={20} />
-                  {tab.name}
-                </span>
-
-                <ChevronRight size={18} />
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
+function MobileProfileTabsDrawer({open,tabs,activeTab,onSelect,onClose,season,english}){
+  return <GkgTileDrawer open={open} onClose={onClose} title={english?"Profile":"Perfil"} season={season} mobileOnly english={english}>
+    {tabs.map(tab=>tab.island?<GkgIslandMenuLink key={tab.key} onClose={onClose}/>:<GkgNavigationTile key={tab.key} label={tab.name} icon={tab.icon} active={activeTab===tab.key} onClick={()=>{
+      onSelect(tab.key);onClose();window.setTimeout(()=>window.scrollTo({top:0,behavior:"smooth"}),60);
+    }}/>)}
+  </GkgTileDrawer>;
 }
 
 export default function PerfilPage({ wallView = false } = {}) {
@@ -1512,7 +1434,7 @@ export default function PerfilPage({ wallView = false } = {}) {
   const emailDaysLeft = daysLeftFromDate(profile.email_updated_at, 20);
   const fortniteDaysLeft = daysLeftFromDate(profile.fortnite_user_updated_at, 20);
   const currentPresence = user ? presenceStatus : "offline";
-  const profileVipBadgeActive = getActiveVipBadgeState(profile);
+  const profileVipBadgeActive = false;
   const profileVipMonths = getVipBadgeMonthsForHeader(profile, profileVipBadgeActive);
   const profileVipBadgeLabel = getVipBadgeLabelFromMonths(profileVipMonths);
 
@@ -1637,14 +1559,6 @@ export default function PerfilPage({ wallView = false } = {}) {
         icon: Gift,
       },
       {
-        title:
-          profileVipBadgeActive
-            ? `tiene insignia ${profileVipBadgeLabel} activa`
-            : "es Miembro GKG sin VIP activo",
-        time: profileVipBadgeActive ? "VIP activo" : "Estado actual",
-        icon: BadgeCheck,
-      },
-      {
         title: `aparece con estado ${getStatusLabel(currentPresence, t)}`,
         time: "Estado de perfil",
         icon: Zap,
@@ -1652,7 +1566,7 @@ export default function PerfilPage({ wallView = false } = {}) {
       {
         title:
           (liveCounts.premios ?? profile.premios_count ?? 0) > 0
-            ? `tiene ${liveCounts.premios ?? profile.premios_count ?? 0} premio(s) disponibles o en proceso`
+            ? `tiene ${liveCounts.premios ?? 0} cupón(es) de premios`
             : "todavía no tiene premios registrados",
         time: "Premios GKG",
         icon: Trophy,
@@ -1768,11 +1682,6 @@ export default function PerfilPage({ wallView = false } = {}) {
   const activeCommunityHighlights = useMemo(() => {
     return [...communityProfilesSorted]
       .sort((a, b) => {
-        const aVip = a.is_vip ? 0 : 1;
-        const bVip = b.is_vip ? 0 : 1;
-
-        if (aVip !== bVip) return aVip - bVip;
-
         const activityDiff = getDailyActivityScore(b) - getDailyActivityScore(a);
         if (activityDiff !== 0) return activityDiff;
 
@@ -1849,16 +1758,17 @@ export default function PerfilPage({ wallView = false } = {}) {
       }
 
       try {
-        const { data, error } = await supabase.rpc("get_profile_stats_by_id", {
-          target_profile_id: user.id,
-        });
+        const [{ data, error }, coupons] = await Promise.all([
+          supabase.rpc("get_profile_stats_by_id", {target_profile_id:user.id}),
+          shopHttp(supabase,"/api/shop-coupons").catch(()=>null),
+        ]);
 
         if (error) throw error;
 
         const stats = Array.isArray(data) ? data[0] : data;
 
         setLiveCounts({
-          premios: Number(stats?.premios || 0),
+          premios: Number(coupons?.total || 0),
           sorteos: Number(stats?.sorteos || 0),
           participaciones: Number(stats?.participaciones || 0),
         });
@@ -1871,7 +1781,6 @@ export default function PerfilPage({ wallView = false } = {}) {
 
     const channel = supabase
       .channel(`gkg-live-counts-${user?.id || "guest"}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "vip_rewards" }, loadLiveCounts)
       .on("postgres_changes", { event: "*", schema: "public", table: "giveaway_entries" }, loadLiveCounts)
       .on("postgres_changes", { event: "*", schema: "public", table: "giveaway_winners" }, loadLiveCounts)
       .subscribe();
@@ -2386,7 +2295,7 @@ export default function PerfilPage({ wallView = false } = {}) {
     const isDefaultInterest = Boolean(editingInterest?.default_key);
 
     if (!isDefaultInterest && !editingInterest && customInterestCount >= 5) {
-      setProfileMessage("Los usuarios VIP solo pueden agregar 5 intereses adicionales.");
+      setProfileMessage("Ya alcanzaste el límite de intereses adicionales.");
       return;
     }
 
@@ -2564,7 +2473,6 @@ export default function PerfilPage({ wallView = false } = {}) {
         "Perfil",
         "Comunidad",
         "Espiritus",
-        "VIP",
         "Premios",
         "Sorteos",
         "Configuración",
@@ -3914,7 +3822,7 @@ export default function PerfilPage({ wallView = false } = {}) {
             />
 
             <span className="inline shrink-0 text-[8px] font-black uppercase tracking-[0.18em] text-[#63ff9b] sm:text-xs sm:tracking-[0.35em]">
-              {wallView ? "Muro GKG" : t.profileLabel}
+              {wallView ? t.tabs.wall : t.profileLabel}
             </span>
           </div>
 
@@ -3929,32 +3837,6 @@ export default function PerfilPage({ wallView = false } = {}) {
                 {lang === "es" ? "ESP" : "ENG"}
               </span>
               <Globe2 size={16} />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("Perfil");
-                setMobileTabsOpen(false);
-                router.push("/perfil");
-
-                if (typeof window !== "undefined") {
-                  window.setTimeout(
-                    () => window.scrollTo({ top: 0, behavior: "smooth" }),
-                    60
-                  );
-                }
-              }}
-              aria-label={t.myProfile}
-              title={t.myProfile}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#1eff7a]/40 bg-[#021509] text-[#63ff9b] shadow-[0_0_20px_rgba(30,255,122,.14)] transition hover:border-[#63ff9b] hover:bg-[#063115] sm:h-12 sm:w-12"
-            >
-              <img
-                src="/gankergames-profile-icon.png"
-                alt=""
-                aria-hidden="true"
-                className="h-8 w-8 object-contain"
-              />
             </button>
 
             <GkgMessagesButton />
@@ -3979,10 +3861,16 @@ export default function PerfilPage({ wallView = false } = {}) {
               onClick={logout}
               aria-label={t.logout}
               title={t.logout}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-red-500/40 bg-red-500/10 text-sm font-black text-red-300 transition hover:bg-red-500/20 sm:h-12 sm:w-auto sm:gap-2 sm:px-4"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#1eff7a]/40 bg-[#021509] text-sm font-black text-[#63ff9b] transition hover:bg-white/10 sm:h-12 sm:w-auto sm:gap-2 sm:px-4"
             >
-              <LogOut size={18} />
+              <GkgSessionIcon season={season} />
               <span className="hidden sm:inline">{t.logout}</span>
+            </button>
+            <button type="button" aria-label={t.myProfile} title={t.myProfile}
+              onClick={()=>{setActiveTab("Perfil");setMobileTabsOpen(false);router.push("/perfil");
+                window.setTimeout(()=>window.scrollTo({top:0,behavior:"smooth"}),60);}}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#1eff7a]/40 bg-[#021509] text-[#63ff9b] shadow-[0_0_20px_rgba(30,255,122,.14)] transition hover:border-[#63ff9b] hover:bg-[#063115] sm:h-12 sm:w-12">
+              <GkgProfileIcon size={27}/>
             </button>
           </div>
         </div>
@@ -4090,6 +3978,7 @@ export default function PerfilPage({ wallView = false } = {}) {
         <div className="mx-auto w-full max-w-7xl px-3 sm:px-4">
           <div className="flex gap-4 overflow-x-auto">
             {tabs.map((tab) => {
+              if(tab.island)return <GkgIslandMenuLink key={tab.key} compact/>;
               const Icon = tab.icon;
               const active = (wallView ? "Muro" : activeTab) === tab.key;
 
@@ -4116,6 +4005,8 @@ export default function PerfilPage({ wallView = false } = {}) {
       <MobileProfileTabsDrawer
         open={mobileTabsOpen}
         tabs={tabs}
+        season={season}
+        english={lang === "en"}
         activeTab={wallView ? "Muro" : activeTab}
         onSelect={selectProfileTab}
         onClose={() => setMobileTabsOpen(false)}
@@ -4302,7 +4193,7 @@ export default function PerfilPage({ wallView = false } = {}) {
                   <div className="gkg-community-marquee-track flex items-start gap-4 pr-0 sm:gap-5">
                     {activeCommunityMarqueeProfiles.map((member, index) => {
                       const isPrivateProfile = member.allow_profile_search === false;
-                      const isVipMember = Boolean(member.is_vip);
+                      const isVipMember = false;
                       const rankNumber = (index % activeCommunityHighlights.length) + 1;
                       const rawMemberUserLabel = member.ganker_user || member.fortnite_user || t.noFortniteUser;
                       const memberUserLabel = idsMatch(member.id, user?.id)
@@ -4374,7 +4265,7 @@ export default function PerfilPage({ wallView = false } = {}) {
                     );
                     const statusConfig = getPresenceConfig(member.presence_status || "offline");
                     const isPrivateProfile = member.allow_profile_search === false;
-                    const isVipMember = Boolean(member.is_vip);
+                    const isVipMember = false;
                     const memberCardClasses = isVipMember
                       ? "bg-[#07181c]/78"
                       : "border-[#1eff7a]/15 bg-white/[0.03]";
@@ -4419,7 +4310,7 @@ export default function PerfilPage({ wallView = false } = {}) {
                           <span
                             className="absolute left-2 top-2 text-[11px] font-black uppercase tracking-[0.22em] text-cyan-300 drop-shadow-[0_0_8px_rgba(34,211,238,.55)]"
                           >
-                            VIP
+                            Miembro GKG
                           </span>
                         )}
                         {isPrivateProfile ? (
@@ -4586,13 +4477,13 @@ export default function PerfilPage({ wallView = false } = {}) {
             <div className="sticky -top-3 z-20 -mx-3 -mt-3 flex items-start justify-between gap-3 border-b border-cyan-300/15 bg-[#020804]/95 px-3 py-3 backdrop-blur-xl sm:static sm:mx-0 sm:mt-0 sm:border-b-0 sm:bg-transparent sm:p-0">
               <div>
                 <p className="text-xs font-black uppercase tracking-[0.24em] text-cyan-200">
-                  Interés VIP
+                  Intereses
                 </p>
                 <h3 className="mt-2 text-2xl font-black italic">
                   {editingInterest ? "Configurar interés" : "Añadir interés"}
                 </h3>
                 <p className="mt-1 text-sm text-zinc-400">
-                  Puedes configurar cualquier interés visible y agregar hasta 5 intereses adicionales como usuario VIP.
+                  Puedes configurar el nombre, enlace e imagen de tu interés.
                 </p>
               </div>
 
@@ -4879,17 +4770,8 @@ export default function PerfilPage({ wallView = false } = {}) {
         <EspiritusGkgTab profile={profile} user={user} supabase={supabase} />
       )}
 
-      {activeTab === "VIP" && (
-        <VIPTab
-          profile={profile}
-          user={user}
-          supabase={supabase}
-          onGoToPremios={() => setActiveTab("Premios")}
-        />
-      )}
-
       {activeTab === "Premios" && (
-        <VIPPrizesTab profile={profile} user={user} supabase={supabase} />
+        <CouponRewards supabase={supabase} english={lang === "en"}/>
       )}
 
       {activeTab === "Sorteos" && (
@@ -5496,7 +5378,7 @@ export default function PerfilPage({ wallView = false } = {}) {
 
                 <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4">
                   <div className="flex items-start gap-3">
-                    <LogOut className="mt-1 shrink-0 text-red-300" size={22} />
+                    <GkgSessionIcon className="mt-1 shrink-0" size={24} season={season} />
                     <div>
                       <p className="font-black text-red-200">{t.logoutAllDevices}</p>
                       <p className="mt-1 text-sm leading-6 text-red-100/80">
@@ -5650,7 +5532,7 @@ const GIVEAWAY_COPY = {
     sending: "Registrando...",
     participantsTitle: "Participantes del mes",
     participantsDesc:
-      "Tabla del mes vigente con el número de registros y participaciones efectivas. Si el usuario es VIP, cuenta doble.",
+      "Tabla del mes vigente con el número de registros y participaciones.",
     tableName: "Jugador",
     tableType: "Tipo",
     tableLogs: "Registros del mes",
@@ -5661,7 +5543,7 @@ const GIVEAWAY_COPY = {
     resultsTitle: "Resultados y páginas oficiales",
     rouletteTitle: "Ejemplo de ruleta del sorteo",
     rouletteDesc:
-      "La ruleta es una representación visual. Sorteo 1: todos los participantes. Sorteo 2: usuarios con 2 o más participaciones ponderadas. Sorteo 3: únicamente VIP.",
+      "La ruleta es una representación visual. Hay un sorteo general y otro para jugadores con 2 o más participaciones.",
     everyone: "Sorteo 1 · Todos",
     frequent: "Sorteo 2 · Frecuentes",
     vipOnly: "Sorteo 3 · Solo VIP",
@@ -5672,7 +5554,7 @@ const GIVEAWAY_COPY = {
     hiddenFormNote:
       "Para participar necesitas abrir el enlace personalizado que tú les enviarás.",
     success:
-      "Participación registrada correctamente. Si eres VIP, tu registro cuenta doble.",
+      "Participación registrada correctamente.",
     loginNameInfo:
       "Si el usuario ya inició sesión, el usuario de Ganker Games se toma automáticamente desde su perfil.",
     podiumMonth: "Abril",
@@ -5682,10 +5564,10 @@ const GIVEAWAY_COPY = {
     place3: "GKG VIP del Mes",
     card1Req:
       "Tendrás una participación diaria si realizas compra diaria; se borran si hay compras duplicadas en un día.",
-    card1Prize: "1 Bundle/Lote (hasta 2400 paVos) y 1 mes de GKG VIP.",
+    card1Prize: "Cupón de 2,400 paVos para usar en la tienda.",
     card2Req:
-      "Necesitas 2 o más participaciones ponderadas durante el mes. Un registro VIP cuenta como 2 participaciones.",
-    card2Prize: "1 Skin (hasta 1800 paVos) y 15 días de GKG VIP.",
+      "Necesitas 2 o más participaciones durante el mes.",
+    card2Prize: "Cupón de 1,800 paVos para usar en la tienda.",
     card3Req:
       "Debes tener membresía GKG VIP activa durante el mes. Cada registro VIP cuenta doble.",
     card3Prize: "2,400 paVos a su cuenta o vía regalo.",
@@ -5696,7 +5578,7 @@ const GIVEAWAY_COPY = {
     extra3:
       "Para participar debiste realizar una compra entre el día 1 del mes y el cierre del evento.",
     extra4:
-      "VIP cuenta doble participación y solo se permite 1 registro por día por persona.",
+      "Solo se permite 1 registro por día por persona.",
     missingFields:
       "Completa usuario de Ganker Games, calificación y comentario.",
   },
@@ -5722,7 +5604,7 @@ const GIVEAWAY_COPY = {
     sending: "Registering...",
     participantsTitle: "Monthly participants",
     participantsDesc:
-      "Current month table with registration count and effective entries. VIP users count double.",
+      "This month's participant table shows the number of registrations and entries.",
     tableName: "Player",
     tableType: "Type",
     tableLogs: "Monthly records",
@@ -5733,7 +5615,7 @@ const GIVEAWAY_COPY = {
     resultsTitle: "Results and official pages",
     rouletteTitle: "Giveaway roulette example",
     rouletteDesc:
-      "The roulette is a visual example. Giveaway 1: everyone. Giveaway 2: users with 2+ weighted entries. Giveaway 3: VIP only.",
+      "The roulette is a visual example. There's one general drawing and another for players with 2 or more entries.",
     everyone: "Giveaway 1 · Everyone",
     frequent: "Giveaway 2 · Frequent",
     vipOnly: "Giveaway 3 · VIP only",
@@ -5744,7 +5626,7 @@ const GIVEAWAY_COPY = {
     hiddenFormNote:
       "To participate, the user must open the personalized link you send.",
     success:
-      "Entry registered correctly. If the player is VIP, the entry counts double.",
+      "Entry registered successfully.",
     loginNameInfo:
       "If the user is already logged in, the Ganker Games username is pulled automatically from the profile.",
     podiumMonth: "April",
@@ -5754,10 +5636,10 @@ const GIVEAWAY_COPY = {
     place3: "VIP GKG of the Month",
     card1Req:
       "You get one daily entry if you make a daily purchase; duplicated same-day purchases are removed.",
-    card1Prize: "1 Bundle/Pack up to 2400 V-Bucks and 1 month of GKG VIP.",
+    card1Prize: "A 2,400 V-Bucks shop coupon.",
     card2Req:
-      "You need 2 or more weighted entries during the month. One VIP record counts as 2 entries.",
-    card2Prize: "1 Skin up to 1800 V-Bucks and 15 days of GKG VIP.",
+      "You need 2 or more entries during the month.",
+    card2Prize: "A 1,800 V-Bucks shop coupon.",
     card3Req:
       "You need an active GKG VIP membership during the month. Each VIP record counts double.",
     card3Prize: "2,400 V-Bucks to the account or via gift.",
@@ -5768,7 +5650,7 @@ const GIVEAWAY_COPY = {
     extra3:
       "To participate, a purchase must have been made between day 1 of the month and the event close date.",
     extra4:
-      "VIP counts as double entry and only 1 registration per day per person is allowed.",
+      "Only 1 registration per person per day is allowed.",
     missingFields:
       "Complete Ganker Games username, rating, and comment.",
   },
@@ -5905,11 +5787,40 @@ function GiveawaysTab({ t, lang, supabase, user, profile }) {
   const [extraModalOpen, setExtraModalOpen] = useState(false);
   const [groupsModalOpen, setGroupsModalOpen] = useState(false);
   const [registrationModalOpen, setRegistrationModalOpen] = useState(false);
+  const [referencePhoto,setReferencePhoto]=useState("");
+  const [preparingPhoto,setPreparingPhoto]=useState(false);
+  const photoInput=useRef(null),photoVersion=useRef(0);
   const [form, setForm] = useState({
     fortnite_name: profile?.ganker_user || profile?.fortnite_user || "",
     service_rating: 0,
     comment: "",
   });
+
+  async function chooseReferencePhoto(file){
+    const ticket=++photoVersion.current;
+    setReferencePhoto("");
+    setPreparingPhoto(Boolean(file));
+    setFormMessage("");
+    if(!file)return;
+    try{
+      const photo=await prepareReferencePhoto(file);
+      if(ticket===photoVersion.current)setReferencePhoto(photo);
+    }catch{
+      if(ticket===photoVersion.current){
+        setFormMessage(lang==="en"?"Choose a JPG, PNG, or WebP under 12 MB, or send without a photo.":"Elige una imagen JPG, PNG o WebP de hasta 12 MB, o continúa sin foto.");
+        if(photoInput.current)photoInput.current.value="";
+      }
+    }finally{
+      if(ticket===photoVersion.current)setPreparingPhoto(false);
+    }
+  }
+
+  function removeReferencePhoto(){
+    photoVersion.current++;
+    setReferencePhoto("");
+    setPreparingPhoto(false);
+    if(photoInput.current)photoInput.current.value="";
+  }
 
   const fallbackPreviousMonth = useMemo(() => getPreviousMonthInfo(lang), [lang]);
 
@@ -5953,19 +5864,13 @@ function GiveawaysTab({ t, lang, supabase, user, profile }) {
       title: `Usuario de ${previousMonth.label} ${previousMonth.year}`,
       icon: Trophy,
       requirement: g.card1Req,
-      prize: "1 Bundle/Lote (hasta 2,400 paVos) y 1 mes de GKG VIP (beneficios limitados).",
+      prize: g.card1Prize,
     },
     {
       title: `Usuario frecuente de ${previousMonth.label} ${previousMonth.year}`,
       icon: Gift,
       requirement: g.card2Req,
-      prize: "1 Skin (hasta 1,800 paVos) y 15 días de GKG VIP (beneficios limitados).",
-    },
-    {
-      title: `Usuario VIP de ${previousMonth.label} ${previousMonth.year}`,
-      icon: Crown,
-      requirement: g.card3Req,
-      prize: "$2,400 paVos a su cuenta o vía regalo.",
+      prize: g.card2Prize,
     },
   ];
 
@@ -6072,6 +5977,7 @@ function GiveawaysTab({ t, lang, supabase, user, profile }) {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if(preparingPhoto||submitting)return;
     setFormMessage("");
 
     const fortniteName = (
@@ -6099,17 +6005,19 @@ function GiveawaysTab({ t, lang, supabase, user, profile }) {
     setSubmitting(true);
 
     try {
+      const {data:entrySession}=await supabase.auth.getSession();
+      const entryToken=entrySession?.session?.access_token;
       const response = await fetch("/api/giveaways/participate", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...(entryToken?{Authorization:`Bearer ${entryToken}`}:{ }),
         },
         body: JSON.stringify({
-          user_id: user?.id || null,
-          fortnite_name: fortniteName,
-          contact_info: "",
           service_rating: form.service_rating,
           comment: form.comment.trim(),
+          reference_format: "named-v1",
+          reference_photo: referencePhoto||null,
           invite_token: inviteToken,
           device_hint:
             typeof navigator !== "undefined"
@@ -6126,6 +6034,7 @@ function GiveawaysTab({ t, lang, supabase, user, profile }) {
 
       setInviteStatus("used");
       setFormMessage(result.message || g.success);
+      removeReferencePhoto();
       setForm((prev) => ({
         ...prev,
         service_rating: 0,
@@ -6146,41 +6055,24 @@ function GiveawaysTab({ t, lang, supabase, user, profile }) {
 
     const frequentWinner = winnerByType.get("frequent") || null;
     const monthlyWinner = winnerByType.get("monthly") || null;
-    const vipWinner = winnerByType.get("vip") || null;
 
     return [
       {
         key: "frequent",
         title: `Usuario frecuente de ${previousMonth.label} ${previousMonth.year}`,
         winner: frequentWinner,
-        prize:
-          frequentWinner?.reward_name ||
-          frequentWinner?.prize_name ||
-          "1 Skin (hasta 1,800 paVos) y 15 días de GKG VIP (beneficios limitados).",
+        prize: g.card2Prize,
         glow: "shadow-[0_0_28px_rgba(250,204,21,.10)]",
       },
       {
         key: "monthly",
         title: `Usuario de ${previousMonth.label} ${previousMonth.year}`,
         winner: monthlyWinner,
-        prize:
-          monthlyWinner?.reward_name ||
-          monthlyWinner?.prize_name ||
-          "1 Bundle/Lote (hasta 2,400 paVos) y 1 mes de GKG VIP (beneficios limitados).",
+        prize: g.card1Prize,
         glow: "shadow-[0_0_35px_rgba(250,204,21,.18)]",
       },
-      {
-        key: "vip",
-        title: `Usuario VIP de ${previousMonth.label} ${previousMonth.year}`,
-        winner: vipWinner,
-        prize:
-          vipWinner?.reward_name ||
-          vipWinner?.prize_name ||
-          "$2,400 paVos a su cuenta o vía regalo.",
-        glow: "shadow-[0_0_28px_rgba(250,204,21,.10)]",
-      },
     ];
-  }, [previousMonth.label, previousMonth.year, previousWinners]);
+  }, [g.card1Prize,g.card2Prize,previousMonth.label,previousMonth.year,previousWinners]);
 
   return (
     <section className="mx-auto max-w-6xl space-y-6 px-4 py-8">
@@ -6251,6 +6143,8 @@ function GiveawaysTab({ t, lang, supabase, user, profile }) {
           </div>
         </button>
       </div>
+
+      {user?.id && <ReferenceNamePreference key={user.id} supabase={supabase} english={lang === "en"} />}
 
       <Card>
         <div className="mb-6 text-center">
@@ -6450,8 +6344,26 @@ function GiveawaysTab({ t, lang, supabase, user, profile }) {
                 />
               </div>
 
+              <div className="grid gap-2 rounded-2xl border border-[#1eff7a]/15 bg-[#02130a] p-3 text-sm">
+                <label className="grid gap-2 font-bold">{lang==="en"?"Photo for your review (optional)":"Foto para tu referencia (opcional)"}
+                  <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" disabled={submitting}
+                    className="w-full min-w-0 rounded-lg border border-[#1eff7a]/30 p-2 text-sm"
+                    onChange={e=>void chooseReferencePhoto(e.currentTarget.files?.[0])}/>
+                </label>
+                {preparingPhoto&&<p role="status">{lang==="en"?"Preparing photo…":"Preparando foto…"}</p>}
+                {referencePhoto&&<>
+                  <img className="max-h-36 max-w-full rounded-lg object-contain" src={referencePhoto}
+                    alt={lang==="en"?"Review photo preview":"Vista previa de tu foto"}/>
+                  <button type="button" className="w-fit rounded-lg border border-[#1eff7a]/30 px-3 py-1 font-bold" disabled={submitting} onClick={removeReferencePhoto}>
+                    {lang==="en"?"Remove photo":"Quitar foto"}
+                  </button>
+                </>}
+                <p className="text-zinc-300">{lang==="en"?
+                  "When you submit, your public username, rating, comment and any attached photo can appear in Shop Reviews. Do not include personal or payment information.":
+                  "Al enviar, tu nombre de usuario público, calificación, comentario y foto adjunta podrán verse en Referencias de la tienda. Evita incluir datos personales o de pago."}</p>
+              </div>
               <div className="rounded-2xl border border-[#1eff7a]/15 bg-[#02130a] p-4 text-sm leading-6 text-zinc-300">
-                Deja tu referencia en nuestros grupos de Ganker Games para validar tu participación y ganar premios por actividad de comunidad. Para ganar el premio por dos compras por mes de $8 MXN x 100 paVos deberás mandar tu referencia por WhatsApp o Facebook.
+                Puedes compartir tu referencia en los grupos de Ganker Games. Los cupones ganados aparecen en Premios.
                 <button
                   type="button"
                   onClick={() => setGroupsModalOpen(true)}
@@ -6469,7 +6381,7 @@ function GiveawaysTab({ t, lang, supabase, user, profile }) {
 
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting||preparingPhoto}
                 className="inline-flex items-center gap-2 rounded-full bg-[#1eff7a] px-6 py-3 text-sm font-black text-black transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-70"
               >
                 <Gift size={18} />
@@ -6499,7 +6411,6 @@ function GiveawaysTab({ t, lang, supabase, user, profile }) {
             <thead className="bg-[#05180d] text-zinc-300">
               <tr>
                 <th className="px-4 py-3 font-black">{g.tableName}</th>
-                <th className="px-4 py-3 font-black">{g.tableType}</th>
                 <th className="px-4 py-3 font-black">{g.tableLogs}</th>
                 <th className="px-4 py-3 font-black">{g.tableEntries}</th>
               </tr>
@@ -6508,13 +6419,13 @@ function GiveawaysTab({ t, lang, supabase, user, profile }) {
             <tbody>
               {loadingRows ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-zinc-400">
+                  <td colSpan={3} className="px-4 py-8 text-center text-zinc-400">
                     {t.loading}
                   </td>
                 </tr>
               ) : displayParticipants.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-8 text-center text-zinc-400">
+                  <td colSpan={3} className="px-4 py-8 text-center text-zinc-400">
                     Sin participantes registrados en {monthLabel}.
                   </td>
                 </tr>
@@ -6526,17 +6437,6 @@ function GiveawaysTab({ t, lang, supabase, user, profile }) {
                   >
                     <td className="px-4 py-3 font-bold text-white">
                       {row.fortnite_name}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex w-24 justify-center rounded-full px-3 py-1 text-xs font-black ${
-                          row.is_vip
-                            ? "bg-cyan-300/15 text-cyan-100"
-                            : "bg-zinc-800 text-zinc-300"
-                        }`}
-                      >
-                        {row.is_vip ? g.vip : g.normal}
-                      </span>
                     </td>
                     <td className="px-4 py-3 text-zinc-300">{row.registros}</td>
                     <td className="px-4 py-3 font-black text-[#63ff9b]">
@@ -6570,7 +6470,6 @@ function GiveawaysTab({ t, lang, supabase, user, profile }) {
               <thead className="sticky top-0 bg-[#151805] text-zinc-300">
                 <tr>
                   <th className="px-4 py-3 font-black">Jugador</th>
-                  <th className="px-4 py-3 font-black">Tipo</th>
                   <th className="px-4 py-3 font-black">Registros del mes</th>
                   <th className="px-4 py-3 font-black">Participaciones</th>
                 </tr>
@@ -6584,17 +6483,6 @@ function GiveawaysTab({ t, lang, supabase, user, profile }) {
                   >
                     <td className="px-4 py-3 font-bold text-white">
                       {row.fortnite_name}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex w-24 justify-center rounded-full px-3 py-1 text-xs font-black ${
-                          row.is_vip
-                            ? "bg-cyan-300/15 text-cyan-100"
-                            : "bg-zinc-800 text-zinc-300"
-                        }`}
-                      >
-                        {row.is_vip ? "VIP" : "Normal"}
-                      </span>
                     </td>
                     <td className="px-4 py-3 text-zinc-300">{row.registros}</td>
                     <td className="px-4 py-3 font-black text-yellow-200">
@@ -6711,12 +6599,9 @@ async function readJsonResponse(response) {
 const CREATOR_COPY = {
   es: {
     title: "Panel de Creador",
-    subtitle:
-      "Administra sorteos, genera enlaces personalizados y ejecuta la selección automática de ganadores.",
     role: "Rol actual",
     campaign: "Campaña activa",
     noCampaign: "No hay campaña activa.",
-    reload: "Actualizar panel",
     generateTitle: "Generar enlaces personalizados",
     generateDesc:
       "Estos enlaces abren el formulario oculto de participación para las personas que tú elijas.",
@@ -6760,12 +6645,9 @@ const CREATOR_COPY = {
   },
   en: {
     title: "Creator Panel",
-    subtitle:
-      "Manage giveaways, generate personalized links, and run the automatic winner selection.",
     role: "Current role",
     campaign: "Active campaign",
     noCampaign: "No active campaign.",
-    reload: "Refresh panel",
     generateTitle: "Generate personalized links",
     generateDesc:
       "These links open the hidden participation form for the people you choose.",
@@ -6832,12 +6714,6 @@ function CreatorPanel({ lang, supabase, accountRole }) {
   const [vipUsers, setVipUsers] = useState([]);
   const [vipSearch, setVipSearch] = useState("");
   const [vipUserEdits, setVipUserEdits] = useState({});
-  const [vipRewardsAdmin, setVipRewardsAdmin] = useState([]);
-  const [vipRewardSearch, setVipRewardSearch] = useState("");
-  const [manualRewardUser, setManualRewardUser] = useState("");
-  const [manualRewardName, setManualRewardName] = useState("");
-  const [manualRewardType, setManualRewardType] = useState("sorteo");
-  const [manualRewardMessage, setManualRewardMessage] = useState("");
   const [participantModalOpen, setParticipantModalOpen] = useState(false);
   const [selectedParticipant, setSelectedParticipant] = useState(null);
   const [manualParticipant, setManualParticipant] = useState({
@@ -6846,7 +6722,7 @@ function CreatorPanel({ lang, supabase, accountRole }) {
     registros: 1,
     participaciones: 1,
   });
-  const [creatorSection, setCreatorSection] = useState("vip");
+  const [creatorSection, setCreatorSection] = useState("premios");
 
   async function getAuthHeaders() {
     const { data } = await supabase.auth.getSession();
@@ -6860,51 +6736,6 @@ function CreatorPanel({ lang, supabase, accountRole }) {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     };
-  }
-
-  async function applyGiveawayVipRewards(winnerRows = [], monthPayload = null, headers = null) {
-    const rows = Array.isArray(winnerRows) ? winnerRows : [];
-    const vipWinnerRows = rows.filter((winner) => {
-      const prizeType = String(winner?.prize_type || "").toLowerCase();
-      const prizeText = String(winner?.reward_name || winner?.prize_name || winner?.prize || "").toLowerCase();
-
-      return (
-        prizeType === "monthly" ||
-        prizeType === "frequent" ||
-        prizeText.includes("1 mes") ||
-        prizeText.includes("un mes") ||
-        prizeText.includes("15 días") ||
-        prizeText.includes("15 dias")
-      );
-    });
-
-    if (!vipWinnerRows.length) return;
-
-    try {
-      const authHeaders = headers || (await getAuthHeaders());
-      const response = await fetch("/api/vip/apply-giveaway-rewards", {
-        method: "POST",
-        headers: authHeaders,
-        body: JSON.stringify({
-          month_key: monthPayload?.month_key || previousMonthPayload?.month_key || "sin-mes",
-          winners: vipWinnerRows,
-        }),
-      });
-
-      const result = await readJsonResponse(response);
-
-      if (!response.ok) {
-        throw new Error(result.error || "No se pudo aplicar el VIP de sorteos.");
-      }
-
-      if (result.applied_count > 0) {
-        setVipAdminMessage(
-          `VIP de sorteos aplicado automáticamente a ${result.applied_count} ganador(es).`
-        );
-      }
-    } catch (error) {
-      console.warn("VIP giveaway reward apply error:", error);
-    }
   }
 
   async function loadAdminData() {
@@ -6949,8 +6780,6 @@ function CreatorPanel({ lang, supabase, accountRole }) {
         result.participant_feedback || result.feedback || []
       );
 
-      await applyGiveawayVipRewards(winnerRows, previousPayload, headers);
-
       const { data: vipUserRows, error: vipUserError } = await supabase.rpc(
         "admin_get_vip_users"
       );
@@ -6959,13 +6788,6 @@ function CreatorPanel({ lang, supabase, accountRole }) {
         setVipUsers(vipUserRows || []);
       }
 
-      const { data: vipRewardRows, error: vipRewardError } = await supabase.rpc(
-        "admin_get_vip_rewards"
-      );
-
-      if (!vipRewardError) {
-        setVipRewardsAdmin(vipRewardRows || []);
-      }
     } catch (error) {
       setMessage(error.message || "Error al cargar el panel.");
     } finally {
@@ -7178,9 +7000,9 @@ function CreatorPanel({ lang, supabase, accountRole }) {
       const { error } = await supabase.rpc("admin_add_manual_giveaway_participant", {
         month_key_input: monthKey,
         fortnite_name_input: name,
-        is_vip_input: Boolean(manualParticipant.is_vip),
+        is_vip_input: false,
         registros_input: Number(manualParticipant.registros || 1),
-        participaciones_input: Number(manualParticipant.participaciones || (manualParticipant.is_vip ? 2 : 1)),
+        participaciones_input: Number(manualParticipant.participaciones || 1),
       });
 
       if (error) throw error;
@@ -7498,114 +7320,6 @@ function CreatorPanel({ lang, supabase, accountRole }) {
     }
   }
 
-  const filteredVipRewards = vipRewardsAdmin.filter((reward) => {
-    const query = vipRewardSearch.trim().toLowerCase();
-
-    if (!query) return true;
-
-    return [
-      reward.display_name,
-      reward.ganker_user,
-      reward.email,
-      reward.reward_name,
-      reward.status,
-    ]
-      .filter(Boolean)
-      .some((value) => String(value).toLowerCase().includes(query));
-  });
-
-  async function updateVipRewardStatus(reward, newStatus) {
-    setWorking(true);
-    setVipAdminMessage("");
-
-    try {
-      const { error } = await supabase.rpc("admin_update_vip_reward_status", {
-        reward_id_input: reward.id,
-        new_status: newStatus,
-      });
-
-      if (error) throw error;
-
-      setVipAdminMessage(
-        newStatus === "claimed"
-          ? "Premio marcado como cobrado."
-          : newStatus === "processing"
-            ? "Premio marcado como procesando regalo."
-            : "Premio marcado como disponible."
-      );
-
-      await loadAdminData();
-    } catch (error) {
-      setVipAdminMessage(error.message || "No se pudo actualizar el premio.");
-    } finally {
-      setWorking(false);
-    }
-  }
-
-  async function deleteVipReward(reward) {
-    const confirmed =
-      typeof window === "undefined"
-        ? true
-        : window.confirm(`¿Quitar el premio "${reward.reward_name}"?`);
-
-    if (!confirmed) return;
-
-    setWorking(true);
-    setVipAdminMessage("");
-
-    try {
-      const { error } = await supabase.rpc("admin_delete_vip_reward", {
-        reward_id_input: reward.id,
-      });
-
-      if (error) throw error;
-
-      setVipAdminMessage("Premio eliminado correctamente.");
-      await loadAdminData();
-    } catch (error) {
-      setVipAdminMessage(error.message || "No se pudo quitar el premio.");
-    } finally {
-      setWorking(false);
-    }
-  }
-
-  async function addManualReward() {
-    setWorking(true);
-    setManualRewardMessage("");
-
-    try {
-      if (!manualRewardUser.trim()) {
-        throw new Error("Escribe usuario Ganker Games, correo o ID del usuario.");
-      }
-
-      if (!manualRewardName.trim()) {
-        throw new Error("Escribe el nombre del premio.");
-      }
-
-      const { error } = await supabase.rpc("admin_add_profile_reward_by_identifier", {
-        user_identifier: manualRewardUser.trim(),
-        reward_name_input: manualRewardName.trim(),
-        reward_type_input: manualRewardType,
-      });
-
-      if (error) throw error;
-
-      setManualRewardMessage(
-        manualRewardType === "sorteo"
-          ? "PREMIO SORTEO agregado correctamente y asignado al usuario."
-          : "PREMIO VIP agregado correctamente y asignado al usuario."
-      );
-      setManualRewardUser("");
-      setManualRewardName("");
-      setManualRewardType("sorteo");
-      await loadAdminData();
-    } catch (error) {
-      setManualRewardMessage(error.message || "No se pudo agregar el premio.");
-    } finally {
-      setWorking(false);
-    }
-  }
-
   return (
     <section className="mx-auto max-w-7xl space-y-6 px-4 py-8">
       <Card>
@@ -7617,18 +7331,7 @@ function CreatorPanel({ lang, supabase, accountRole }) {
             </div>
 
             <h2 className="text-3xl font-black">{c.title}</h2>
-            <p className="mt-3 max-w-3xl text-sm leading-6 text-zinc-300">
-              {c.subtitle}
-            </p>
           </div>
-
-          <button
-            type="button"
-            onClick={loadAdminData}
-            className="rounded-2xl border border-[#1eff7a]/30 bg-[#021509] px-5 py-3 text-sm font-black text-[#63ff9b] hover:border-[#63ff9b]"
-          >
-            {c.reload}
-          </button>
         </div>
 
         {message ? (
@@ -7639,7 +7342,7 @@ function CreatorPanel({ lang, supabase, accountRole }) {
       </Card>
 
       <Card>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <button
             type="button"
             onClick={() => setCreatorSection("vip")}
@@ -7661,7 +7364,7 @@ function CreatorPanel({ lang, supabase, accountRole }) {
                 : "border-[#1eff7a]/20 bg-[#021509] text-zinc-300 hover:border-[#63ff9b]"
             }`}
           >
-            Premios
+            {lang === "en" ? "Coupons" : "Cupones"}
           </button>
 
           <button
@@ -7674,6 +7377,10 @@ function CreatorPanel({ lang, supabase, accountRole }) {
             }`}
           >
             Sorteos
+          </button>
+          <button type="button" aria-pressed={creatorSection === "referencias"} onClick={()=>setCreatorSection("referencias")}
+            className="rounded-2xl border border-[#1eff7a]/25 bg-[#021509] px-4 py-4 text-sm font-black text-[#63ff9b] aria-pressed:border-[#63ff9b]">
+            {lang === "en" ? "Shop reviews" : "Referencias"}
           </button>
         </div>
       </Card>
@@ -7839,212 +7546,8 @@ function CreatorPanel({ lang, supabase, accountRole }) {
       </div>
       )}
 
-      {creatorSection === "premios" && (
-      <div className="space-y-6">
-        <Card>
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#1eff7a]/30 bg-[#1eff7a]/10 px-4 py-2 text-xs font-black uppercase tracking-[0.24em] text-[#63ff9b]">
-                <Trophy size={16} />
-                Control de premios
-              </div>
-
-              <h3 className="text-2xl font-black">Listado de premios asignados</h3>
-              <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-400">
-                Administra los premios por usuario: agrega premios manuales, revisa qué regalo pidió cada usuario y cambia el estado a disponible, procesando, cobrado o quítalo.
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-5 rounded-3xl border border-[#1eff7a]/15 bg-[#021509]/70 p-4">
-            <p className="text-xs font-black uppercase tracking-[0.22em] text-[#63ff9b]">
-              Agregar premio manual
-            </p>
-
-            <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_1.4fr_180px_auto]">
-              <input
-                type="text"
-                value={manualRewardUser}
-                onChange={(event) => setManualRewardUser(event.target.value)}
-                placeholder="Usuario GKG, correo o ID"
-                className="rounded-2xl border border-[#1eff7a]/25 bg-[#020804] px-4 py-3 text-white outline-none placeholder:text-zinc-500 focus:border-[#1eff7a]"
-              />
-
-              <input
-                type="text"
-                value={manualRewardName}
-                onChange={(event) => setManualRewardName(event.target.value)}
-                placeholder="Texto libre del premio"
-                className="rounded-2xl border border-[#1eff7a]/25 bg-[#020804] px-4 py-3 text-white outline-none placeholder:text-zinc-500 focus:border-[#1eff7a]"
-              />
-
-              <select
-                value={manualRewardType}
-                onChange={(event) => setManualRewardType(event.target.value)}
-                className="rounded-2xl border border-[#1eff7a]/25 bg-[#020804] px-4 py-3 text-white outline-none focus:border-[#1eff7a]"
-              >
-                <option value="sorteo">PREMIO SORTEO</option>
-                <option value="vip">PREMIO VIP</option>
-              </select>
-
-              <button
-                type="button"
-                onClick={addManualReward}
-                disabled={working}
-                className="rounded-2xl bg-[#1eff7a] px-5 py-3 font-black text-black hover:brightness-110 disabled:opacity-60"
-              >
-                Añadir premio
-              </button>
-            </div>
-
-            {manualRewardMessage && (
-              <div className="mt-3 rounded-2xl border border-[#1eff7a]/20 bg-[#020804] px-4 py-3 text-sm text-zinc-200">
-                {manualRewardMessage}
-              </div>
-            )}
-          </div>
-
-          <input
-            type="text"
-            value={vipRewardSearch}
-            onChange={(event) => setVipRewardSearch(event.target.value)}
-            placeholder="Buscar premio, usuario GKG o estatus..."
-            className="mt-5 w-full rounded-2xl border border-[#1eff7a]/25 bg-[#020804] px-4 py-3 text-white outline-none placeholder:text-zinc-500 focus:border-[#1eff7a]"
-          />
-
-          <div className="mt-5 max-h-[520px] space-y-3 overflow-y-auto pr-1">
-            {loadingAdmin ? (
-              <p className="rounded-2xl border border-[#1eff7a]/15 bg-[#020804]/70 p-4 text-sm text-zinc-400">
-                Cargando premios...
-              </p>
-            ) : filteredVipRewards.length === 0 ? (
-              <p className="rounded-2xl border border-[#1eff7a]/15 bg-[#020804]/70 p-4 text-sm text-zinc-400">
-                No hay premios registrados.
-              </p>
-            ) : (
-              filteredVipRewards.map((reward) => {
-                const isSorteoReward = reward.reward_type === "sorteo";
-                const rewardUserLabel = reward.ganker_user || reward.fortnite_user || reward.display_name || "Usuario GKG";
-
-                return (
-                <div
-                  key={reward.id}
-                  className={`grid gap-4 rounded-3xl border p-4 lg:grid-cols-[1fr_auto] lg:items-center ${
-                    isSorteoReward
-                      ? "border-yellow-300/25 bg-[radial-gradient(circle_at_left,rgba(250,204,21,.12),transparent_34%),#020804]/90"
-                      : "border-cyan-300/20 bg-[radial-gradient(circle_at_left,rgba(34,211,238,.10),transparent_34%),#020804]/90"
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-3">
-                      <AvatarDisplay
-                        src={reward.avatar_url || ""}
-                        alt={rewardUserLabel}
-                        status="offline"
-                        size="sm"
-                      />
-
-                      <div className="min-w-0">
-                        <p className="truncate text-lg font-black text-white">
-                          {rewardUserLabel}
-                        </p>
-                        <p className={`truncate text-sm font-black ${isSorteoReward ? "text-yellow-200" : "text-cyan-100"}`}>
-                          {reward.reward_name}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <span className={`rounded-full px-3 py-1 text-xs font-black ${
-                        reward.reward_type === "sorteo"
-                          ? "bg-yellow-300/10 text-yellow-100"
-                          : "bg-cyan-300/10 text-cyan-100"
-                      }`}>
-                        {reward.reward_type === "sorteo" ? "PREMIO SORTEO" : "PREMIO VIP"}
-                      </span>
-
-                      {reward.milestone_months ? (
-                        <span className="rounded-full bg-cyan-300/10 px-3 py-1 text-xs font-black text-cyan-100">
-                          Mes {reward.milestone_months}
-                        </span>
-                      ) : null}
-
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-black ${
-                          reward.status === "claimed"
-                            ? "bg-[#1eff7a]/10 text-[#63ff9b]"
-                            : reward.status === "processing"
-                              ? "bg-red-500/15 text-red-200"
-                              : "bg-yellow-300/10 text-yellow-100"
-                        }`}
-                      >
-                        {reward.status === "claimed" ? "Cobrado" : reward.status === "processing" ? "Usuario reclamó premio" : "Disponible"}
-                      </span>
-
-                      {reward.valid_until && (
-                        <span className="rounded-full bg-zinc-700/40 px-3 py-1 text-xs font-black text-zinc-300">
-                          Vigencia: {formatDateForVip(reward.valid_until)}
-                        </span>
-                      )}
-                    </div>
-
-                    {(reward.claim_requested_item || reward.claim_fortnite_user || reward.claim_requested_at) && (
-                      <div className="mt-3 rounded-2xl border border-red-500/25 bg-red-500/10 p-3 text-xs leading-5 text-red-100">
-                        <p className="font-black text-red-200">Solicitud de reclamo del usuario</p>
-                        <p><strong>Objeto solicitado:</strong> {reward.claim_requested_item || "No indicado"}</p>
-                        <p><strong>Usuario Fortnite:</strong> {reward.claim_fortnite_user || "No indicado"}</p>
-                        {reward.claim_requested_at && (
-                          <p><strong>Solicitado:</strong> {formatDateForVip(reward.claim_requested_at)}</p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 lg:justify-end">
-                    <button
-                      type="button"
-                      onClick={() => updateVipRewardStatus(reward, "claimed")}
-                      disabled={working}
-                      className="rounded-xl border border-[#1eff7a]/30 bg-[#021509] px-3 py-2 text-xs font-black text-[#63ff9b] hover:border-[#63ff9b] disabled:opacity-60"
-                    >
-                      Cobrado
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => updateVipRewardStatus(reward, "available")}
-                      disabled={working}
-                      className="rounded-xl border border-yellow-300/35 bg-yellow-300/10 px-3 py-2 text-xs font-black text-yellow-100 hover:border-yellow-200 disabled:opacity-60"
-                    >
-                      Disponible
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => updateVipRewardStatus(reward, "processing")}
-                      disabled={working}
-                      className="rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2 text-xs font-black text-red-200 hover:border-red-300 disabled:opacity-60"
-                    >
-                      Procesando
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => deleteVipReward(reward)}
-                      disabled={working}
-                      className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-black text-red-200 hover:bg-red-500/20 disabled:opacity-60"
-                    >
-                      Quitar
-                    </button>
-                  </div>
-                </div>
-                );
-              })
-            )}
-          </div>
-        </Card>
-      </div>
-      )}
+      {creatorSection === "premios" && <CouponCreator supabase={supabase} english={lang === "en"}/>}
+      {creatorSection === "referencias" && <ReferenceCreator supabase={supabase} english={lang === "en"}/>}
 
       {creatorSection === "sorteos" && (
       <>
@@ -8157,7 +7660,7 @@ function CreatorPanel({ lang, supabase, accountRole }) {
         <Card>
           <h3 className="text-2xl font-black">{c.drawTitle}</h3>
           <p className="mt-2 text-sm leading-6 text-zinc-400">
-            Revisa el cierre del mes anterior sin reemplazar ganadores guardados. VIP cuenta doble, frecuente requiere 2+ participaciones ponderadas y VIP solo participa en el sorteo VIP.
+            Revisa el cierre del mes anterior sin reemplazar ganadores guardados. El sorteo frecuente requiere 2 o más participaciones.
           </p>
 
           <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3">
@@ -8566,21 +8069,6 @@ function CreatorPanel({ lang, supabase, accountRole }) {
                   }
                   className="w-full rounded-2xl border border-[#1eff7a]/25 bg-[#021509] px-4 py-3 text-white outline-none focus:border-[#1eff7a]"
                 />
-              </label>
-
-              <label className="flex items-center gap-3 rounded-2xl border border-[#1eff7a]/15 bg-[#021509] p-4">
-                <input
-                  type="checkbox"
-                  checked={manualParticipant.is_vip}
-                  onChange={(event) =>
-                    setManualParticipant((current) => ({
-                      ...current,
-                      is_vip: event.target.checked,
-                      participaciones: event.target.checked ? Math.max(2, Number(current.participaciones || 2)) : current.participaciones,
-                    }))
-                  }
-                />
-                <span className="font-black">Es VIP / cuenta doble</span>
               </label>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -9386,6 +8874,7 @@ function StatusSelector({ status, t, onChange, disabled = false }) {
           disabled ? "cursor-not-allowed opacity-70" : "hover:border-[#1eff7a]/25"
         }`}
         title={t.changeStatus}
+        data-gkg-status={status}
       >
         <span className={`h-2.5 w-2.5 rounded-full ${config.dot}`} />
         <span>{t[config.labelKey]}</span>
@@ -9449,6 +8938,7 @@ function MobileProfileName({ name }) {
 function mobileProfilePalette(season) {
   if (season === "november") return "border-[#914c29] bg-[#291810] text-[#ffddc3]";
   if (season === "christmas") return "border-[#577eae] bg-[#101e35] text-[#e1edff]";
+  if (season === "newyear") return "border-[#a17c31] bg-[#2b2009] text-[#fff0c3]";
   return "border-[#24643f] bg-[#081b11] text-[#dcffe9]";
 }
 
@@ -9603,7 +9093,7 @@ function MobileProfileCover({ userId, supabase, season, english, tags, children 
             }} />
         {message && <p role="alert" className="text-sm">{message}</p>}
         <div className="flex justify-center gap-2">
-          <button type="button" disabled={busy} onClick={() => dialog.current?.close()} className="rounded-xl border border-white/25 px-3 py-2 text-sm font-bold">{tr("Cerrar", "Close")}</button>
+          <button type="button" disabled={busy} onClick={() => dialog.current?.close()} className="inline-flex items-center gap-2 rounded-xl border border-white/25 px-3 py-2 text-sm font-bold"><GkgCloseIcon size={22}/>{tr("Cerrar", "Close")}</button>
           <button type="submit" disabled={busy || !image || (!draft && !adjusted)} className="rounded-xl bg-white/15 px-3 py-2 text-sm font-black disabled:opacity-45">{busy ? tr("Guardando…", "Saving…") : tr("Guardar portada", "Save cover")}</button>
         </div>
       </form>
@@ -9629,7 +9119,7 @@ function MobilePresenceAvatar({ src, status, t, season, disabled, uploading, onC
         <div className="relative flex min-h-9 items-center justify-center px-9">
           <h2 className="text-center text-base font-black">{t.changeStatus}</h2>
           <button type="button" aria-label={t.changeStatus === "Cambiar estado" ? "Cerrar" : "Close"}
-            className="absolute right-0 rounded-lg p-2 hover:bg-white/10" onClick={() => dialog.current?.close()}><X size={18} /></button>
+            className="absolute right-0 rounded-lg p-2 hover:bg-white/10" onClick={() => dialog.current?.close()}><GkgCloseIcon size={24} /></button>
         </div>
         <div className="mt-2 grid gap-2">
           {options.map(([value, label]) => (
@@ -9736,6 +9226,7 @@ function AvatarDisplay({
 
       <span
         style={vipRingStyle}
+        data-presence-ring=""
         className={`absolute inset-0 rounded-full ${vip ? "ring-1" : "ring-2"} ring-offset-2 ring-offset-[#020804] transition duration-500 ${config.ring}`}
       />
 
@@ -9756,6 +9247,7 @@ function AvatarDisplay({
         aria-label={actionLabel}
         aria-haspopup={actionLabel ? "dialog" : undefined}
         style={vipAvatarStyle}
+        data-gkg-avatar-status={status}
         className={`${baseClassName} hover:scale-[1.03] disabled:cursor-default`}
         title={alt}
       >
@@ -9765,7 +9257,7 @@ function AvatarDisplay({
   }
 
   return (
-    <div style={vipAvatarStyle} className={baseClassName} title={alt}>
+    <div style={vipAvatarStyle} className={baseClassName} title={alt} data-gkg-avatar-status={status}>
       {avatarContent}
     </div>
   );
@@ -9969,1331 +9461,6 @@ function Notice({ icon: Icon, children }) {
   );
 }
 
-
-
-function VIPTab({ profile, user, supabase, onGoToPremios }) {
-  const vipAccessState = getVipAccessState(profile);
-  const isVip = vipAccessState.active;
-  const rawTotalVipMonths = getVipTotalMonthsSinceStart(profile);
-  const storedVipMonths = Number(profile?.vip_streak_months || 0);
-  const vipMonths = isVip ? rawTotalVipMonths : 0;
-  const totalVipMonths = vipMonths;
-  const vipCycleMonths = vipMonths > 0 ? ((vipMonths - 1) % 12) + 1 : 0;
-  const vipCycleNumber = getVipCycleNumberFromMonths(vipMonths);
-  const vipDurationLabel = formatVipDuration(totalVipMonths);
-  const vipBadgeMonths = getVipBadgeMonthsForHeader(profile, isVip);
-  const vipBadgeLabel = getVipBadgeLabelFromMonths(vipBadgeMonths);
-  const vipStartDate = getVipStartDate(profile);
-  const vipDaysRemaining = vipAccessState.daysRemaining;
-  const nextVipMilestone = getNextVipMilestone(vipMonths);
-  const daysUntilNextReward = isVip ? getDaysUntilVipMilestone(vipStartDate, nextVipMilestone.displayMonth) : null;
-  const vipStartDateParsed = parseVipDate(vipStartDate);
-  const vipSinceYear = vipStartDateParsed ? vipStartDateParsed.getFullYear() : null;
-  const [activeVipRewards, setActiveVipRewards] = useState([]);
-
-  const [payModalOpen, setPayModalOpen] = useState(false);
-  const [benefitsModalOpen, setBenefitsModalOpen] = useState(false);
-  const [rulesModalOpen, setRulesModalOpen] = useState(false);
-  const [paymentUser, setPaymentUser] = useState(profile?.ganker_user || profile?.fortnite_user || "");
-  const [paymentMonths, setPaymentMonths] = useState("1");
-  const [paymentReceipt, setPaymentReceipt] = useState(null);
-  const [paymentMessage, setPaymentMessage] = useState("");
-
-  const selectedMonths = Math.min(12, Math.max(1, Number(paymentMonths || 1)));
-  const paymentTotal = selectedMonths * 99;
-  const earnedActiveVipRewards = activeVipRewards.filter((reward) =>
-    isVipRewardEarned(reward, totalVipMonths, vipCycleNumber)
-  );
-
-  useEffect(() => {
-    async function loadActiveVipRewards() {
-      if (!user?.id) {
-        setActiveVipRewards([]);
-        return;
-      }
-
-      const { data, error } = await supabase
-        .from("vip_rewards")
-        .select("*")
-        .eq("profile_id", user.id)
-        .eq("reward_type", "vip")
-        .in("status", ["available", "claimed"])
-        .gte("valid_until", new Date().toISOString())
-        .order("milestone_months", { ascending: true });
-
-      if (!error) {
-        setActiveVipRewards(data || []);
-      }
-    }
-
-    loadActiveVipRewards();
-  }, [user?.id, supabase, profile?.vip_streak_months, profile?.vip_started_at, profile?.vip_until]);
-
-  useEffect(() => {
-    const modalIsOpen = payModalOpen || benefitsModalOpen || rulesModalOpen;
-
-    if (!modalIsOpen || typeof document === "undefined") return;
-
-    const previousOverflow = document.body.style.overflow;
-    const previousPaddingRight = document.body.style.paddingRight;
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-
-    document.body.style.overflow = "hidden";
-    if (scrollbarWidth > 0) {
-      document.body.style.paddingRight = `${scrollbarWidth}px`;
-    }
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.body.style.paddingRight = previousPaddingRight;
-    };
-  }, [payModalOpen, benefitsModalOpen, rulesModalOpen]);
-
-  const milestones = [
-    {
-      months: 1,
-      title: "1 mes VIP",
-      reward: "1 emote gratis",
-      icon: Gift,
-    },
-    {
-      months: 3,
-      title: "3 meses VIP",
-      reward: "1 skin sin límite de paVos",
-      icon: Star,
-    },
-    {
-      months: 6,
-      title: "6 meses VIP",
-      reward: "1 lote de hasta 2,000 paVos",
-      icon: Gamepad2,
-    },
-    {
-      months: 12,
-      title: "12 meses VIP",
-      reward: "1 lote hasta 3,000 paVos o 1 mes de Club Fortnite",
-      icon: Crown,
-    },
-  ];
-
-  const benefits = [
-    "Objetos vía regalo: $8 MXN x cada 100 paVos",
-    "Pase de batalla: $90 MXN",
-    "Club Fortnite: $110 MXN",
-    "Participación doble en todos los sorteos",
-    "Participación en sorteo mensual VIP para ganar 2,400 paVos",
-    "Sorteo de cumpleañero",
-    "Insignia azul GKG VIP junto al nombre",
-    "Agregar 5 intereses adicionales en la barra de intereses del jugador",
-    "Vigencia de premios VIP: 1 año. Si dejas de ser VIP, la vigencia estándar es de 6 meses.",
-  ];
-
-  const benefitCards = [
-    {
-      title: "Objetos vía regalo",
-      detail: "$8 MXN x cada 100 paVos",
-      badge: "Ahorro VIP",
-      icon: Gift,
-      accent: "cyan",
-    },
-    {
-      title: "Pase de batalla",
-      detail: "$90 MXN",
-      badge: "Precio especial",
-      icon: Ticket,
-      accent: "green",
-    },
-    {
-      title: "Club Fortnite",
-      detail: "$110 MXN",
-      badge: "Beneficio premium",
-      icon: Crown,
-      accent: "cyan",
-    },
-    {
-      title: "Participación doble",
-      detail: "Cuenta doble en todos los sorteos",
-      badge: "Más oportunidad",
-      icon: UsersRound,
-      accent: "green",
-    },
-    {
-      title: "Sorteo mensual VIP",
-      detail: "Participa para ganar hasta 2,400 paVos cada mes",
-      badge: "Beneficio destacado",
-      icon: Coins,
-      accent: "gold",
-      featured: true,
-    },
-    {
-      title: "Sorteo de cumpleañero",
-      detail: "Participación especial por tu cumpleaños",
-      badge: "Comunidad GKG",
-      icon: CalendarDays,
-      accent: "green",
-    },
-    {
-      title: "Insignia GKG VIP",
-      detail: "Distintivo azul junto al nombre",
-      badge: "Identidad VIP",
-      icon: BadgeCheck,
-      accent: "cyan",
-    },
-    {
-      title: "Intereses extra",
-      detail: "Agrega 5 intereses adicionales al perfil",
-      badge: "Perfil mejorado",
-      icon: Star,
-      accent: "green",
-    },
-    {
-      title: "Vigencia extendida",
-      detail: "Premios VIP con vigencia de 1 año",
-      badge: "Más tiempo",
-      icon: Clock,
-      accent: "cyan",
-    },
-  ];
-
-  const vipRules = [
-    "La membresía GKG VIP dura 1 mes desde la fecha de activación o renovación confirmada.",
-    "Para conservar la antigüedad VIP, debes renovar dentro del periodo de gracia.",
-    "Después del vencimiento hay 5 días de gracia para renovar sin perder avance.",
-    "Si termina el periodo de gracia sin renovación, se quita el VIP y se reinicia la antigüedad de beneficios.",
-    "Los regalos o premios ya obtenidos se conservan aunque el VIP venza.",
-    "Los premios por antigüedad se desbloquean al cumplir 1, 3, 6 y 12 meses seguidos como VIP.",
-    "El VIP ganado por sorteo activa o extiende membresía, pero no genera automáticamente premios de antigüedad; estos aplican si renuevas y mantienes continuidad.",
-    "Los beneficios VIP aplican a 1 usuario registrado de Ganker Games.",
-  ];
-
-  function handleReceiptChange(event) {
-    const file = event.target.files?.[0] || null;
-    setPaymentReceipt(file);
-  }
-
-  function sendVipPaymentWhatsApp() {
-    setPaymentMessage("");
-
-    if (!paymentUser.trim()) {
-      setPaymentMessage("Escribe tu usuario de Ganker Games.");
-      return;
-    }
-
-    if (!paymentReceipt) {
-      setPaymentMessage("Sube tu comprobante de pago antes de enviar.");
-      return;
-    }
-
-    if (selectedMonths < 1 || selectedMonths > 12) {
-      setPaymentMessage("Solo puedes pagar de 1 a 12 meses.");
-      return;
-    }
-
-    const text = [
-      "💎 Solicitud de pago GKG VIP",
-      "",
-      `Usuario Ganker Games: ${paymentUser.trim()}`,
-      `Meses a pagar: ${selectedMonths}`,
-      `Total: $${paymentTotal} MXN`,
-      "",
-      "Ya tengo mi comprobante de pago y quiero validarlo para activar/renovar mi VIP.",
-      "Nota: adjuntaré el comprobante en este chat.",
-    ].join("\\n");
-
-    window.open(`https://wa.me/${GKG_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`, "_blank");
-    setPayModalOpen(false);
-  }
-
-  return (
-    <section className="mx-auto max-w-7xl px-3 py-5 sm:px-4 sm:py-8">
-      <div className="grid items-stretch gap-5 lg:grid-cols-[360px_1fr]">
-        <Card className="overflow-hidden">
-          <div className="flex h-full flex-col rounded-3xl border border-cyan-300/25 bg-[radial-gradient(circle_at_top,rgba(0,210,255,.25),transparent_38%),linear-gradient(135deg,rgba(30,255,122,.13),rgba(2,8,4,.92))] p-5">
-            <div className="flex items-center gap-3">
-              <div className="flex h-14 w-14 items-center justify-center rounded-[1.35rem] border border-cyan-300/35 bg-cyan-300/10 text-cyan-200 shadow-[0_0_24px_rgba(34,211,238,.18)]">
-                <Crown size={30} />
-              </div>
-
-              <div>
-                <p className="text-xs font-black uppercase tracking-[0.28em] text-cyan-200">
-                  GKG VIP
-                </p>
-                <h2 className="text-2xl font-black text-white">
-                  Membresía mensual
-                </h2>
-              </div>
-            </div>
-
-            <div className="mt-5 rounded-2xl border border-[#1eff7a]/15 bg-[#020804]/75 p-4">
-              <div className="flex flex-col gap-3">
-                <div className="min-w-0 text-center">
-                  <p className="text-sm text-zinc-400">Precio mensual</p>
-                  <p className="mt-1 whitespace-nowrap text-4xl font-black leading-none text-[#63ff9b] sm:text-3xl xl:text-4xl">
-                    $99 <span className="ml-1 align-baseline text-sm text-zinc-300 xl:text-base">MXN / mes</span>
-                  </p>
-                </div>
-
-                <div className="grid w-full grid-cols-2 gap-2 sm:max-w-[280px] sm:mx-auto">
-                  <button
-                    type="button"
-                    onClick={() => setBenefitsModalOpen(true)}
-                    className="rounded-xl bg-[#1eff7a] px-3 py-2 text-xs font-black text-black shadow-[0_0_18px_rgba(30,255,122,.20)] transition hover:brightness-110"
-                  >
-                    Beneficios
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRulesModalOpen(true)}
-                    className="rounded-xl border border-[#1eff7a]/45 bg-[#1eff7a]/10 px-3 py-2 text-xs font-black text-[#63ff9b] transition hover:border-[#63ff9b] hover:bg-[#1eff7a]/16"
-                  >
-                    Reglas
-                  </button>
-                </div>
-              </div>
-
-              <p className="mt-3 text-xs leading-5 text-zinc-400">
-                La membresía dura 1 mes. Al renovarla sin interrupciones, se acumula tu antigüedad VIP para desbloquear recompensas.
-              </p>
-
-              <button
-                type="button"
-                onClick={() => setPayModalOpen(true)}
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#1eff7a] px-5 py-4 font-black text-black shadow-[0_0_24px_rgba(30,255,122,.25)] transition hover:brightness-110"
-              >
-                <MessageCircle size={20} />
-                Pagar VIP por WhatsApp
-              </button>
-            </div>
-
-            <div className="mt-5 grid gap-3">
-              <div className="rounded-2xl border border-cyan-300/20 bg-cyan-300/10 p-4 text-center">
-                <p className="text-sm text-cyan-100">Estado actual</p>
-                <p className="mt-1 text-2xl font-black">
-                  {isVip ? vipAccessState.inGrace ? `${vipBadgeLabel} en gracia` : `${vipBadgeLabel} activo` : "Sin VIP activo"}
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-[#1eff7a]/15 bg-[#020804]/75 p-4 text-center">
-                <p className="text-sm text-zinc-400">Meses totales desde inicio</p>
-                <p className="mt-1 text-3xl font-black text-white">
-                  {vipDurationLabel}
-                </p>
-                <p className="mt-2 text-xs text-cyan-200">
-                  Conteo por días calendario desde el inicio VIP.
-                </p>
-                <p className="mt-1 text-xs text-zinc-400">
-                  Ciclo actual: año VIP {vipCycleNumber} · mes {Math.max(0, vipCycleMonths)} de 12
-                </p>
-                <p className="mt-1 text-xs text-zinc-400">
-                  Meses registrados en sistema: {storedVipMonths}
-                </p>
-                <p className="mt-2 text-xs text-zinc-400">
-                  Inicio real VIP: {formatDateForVip(vipStartDate)}
-                </p>
-                {vipDaysRemaining !== null && !vipAccessState.inGrace && (
-                  <p className="mt-2 text-xs font-bold text-[#63ff9b]">
-                    Quedan {vipDaysRemaining} días de membresía.
-                  </p>
-                )}
-                {vipAccessState.inGrace && (
-                  <p className="mt-2 text-xs font-bold text-yellow-100">
-                    En periodo de gracia. Faltan {vipAccessState.graceDaysRemaining ?? 0} día(s) para perder VIP si no renueva.
-                  </p>
-                )}
-                {!isVip && profile?.is_vip && vipAccessState.expired && (
-                  <p className="mt-2 text-xs font-bold text-red-200">
-                    VIP vencido. Al cargar comunidad o panel creador se quitan beneficios automáticamente; sus regalos ya obtenidos se conservan.
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
-        </Card>
-
-        <Card className="flex h-full flex-col overflow-hidden">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-xs font-black uppercase tracking-[0.28em] text-[#63ff9b]">
-                Línea del tiempo VIP
-              </p>
-              <h2 className="mt-2 text-3xl font-black italic">
-                Recompensas por antigüedad
-              </h2>
-            </div>
-
-            <div className="grid w-full max-w-[360px] gap-3 sm:grid-cols-2 xl:min-w-[360px]">
-              <div className="flex min-h-[88px] flex-col items-center justify-center rounded-2xl border border-cyan-300/45 bg-cyan-300/10 px-4 py-3 text-center shadow-[0_0_22px_rgba(34,211,238,.14)]">
-                <p className="text-xs text-cyan-100">Insignia azul</p>
-                <p className="mt-1 font-black text-cyan-200">{vipBadgeLabel}</p>
-              </div>
-
-              {vipSinceYear && (
-                <div className="flex min-h-[88px] flex-col items-center justify-center rounded-2xl border border-[#1eff7a]/25 bg-[#1eff7a]/10 px-4 py-3 text-center">
-                  <p className="text-xs text-[#63ff9b]">Antigüedad</p>
-                  <p className="mt-1 font-black text-white">VIP desde {vipSinceYear}</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div
-            className="relative mt-8 overflow-hidden rounded-[36px] bg-[#03110b] p-4 shadow-[0_0_35px_rgba(30,255,122,.06)] sm:p-7"
-            style={{ borderRadius: "36px" }}
-          >
-
-            <div className="relative">
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-                <div>
-                  <p className="text-xs font-black uppercase tracking-[0.28em] text-[#63ff9b]">
-                    Ruta de recompensas VIP
-                  </p>
-                  <h3 className="mt-2 text-3xl font-black italic leading-tight text-white sm:text-4xl">
-                    Tu avance VIP
-                  </h3>
-                  <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
-                    Desbloquea recompensas conforme mantienes tu membresía activa. Los regalos ya obtenidos se conservan aunque el VIP venza.
-                  </p>
-                </div>
-
-
-              </div>
-
-
-              <div className="relative mt-8">
-                <div className="pointer-events-none absolute left-6 top-8 hidden h-[calc(100%-4rem)] w-px bg-[linear-gradient(180deg,#22d3ee,#1eff7a,rgba(30,255,122,.12))] sm:left-1/2 sm:block lg:hidden" />
-                <div className="pointer-events-none absolute left-[7%] right-[7%] top-[62px] hidden h-px bg-[#1eff7a]/15 lg:block" />
-
-                <div className="grid gap-4 lg:grid-cols-4">
-                  {milestones.map((item, index) => {
-                    const Icon = item.icon;
-                    const displayMonth = getVipDisplayMilestoneMonth(item.months, vipCycleNumber);
-                    const rewardRecord = activeVipRewards.find(
-                      (reward) =>
-                        Number(reward.milestone_months) === item.months &&
-                        Number(reward.cycle_number || 1) === vipCycleNumber &&
-                        isVipRewardEarned(reward, totalVipMonths, vipCycleNumber)
-                    );
-                    const unlocked = isVip && totalVipMonths >= displayMonth;
-                    const rewardIsValid = Boolean(rewardRecord);
-                    const rewardIsClaimed = rewardRecord?.status === "claimed";
-                    const titleMonthText = `${formatVipDuration(displayMonth)} VIP`;
-                    const daysLeft = unlocked ? 0 : isVip ? getDaysUntilVipMilestone(vipStartDate, displayMonth) : null;
-                    const isNextReward = item.months === nextVipMilestone.baseMonth && isVip && !unlocked;
-                    const progressTone = unlocked
-                      ? "border-cyan-300/60 bg-cyan-300/15 text-cyan-100 shadow-[0_0_22px_rgba(34,211,238,.22)]"
-                      : isNextReward
-                        ? "border-[#1eff7a]/70 bg-[#1eff7a]/16 text-[#63ff9b] shadow-[0_0_22px_rgba(30,255,122,.22)]"
-                        : "border-[#1eff7a]/18 bg-[#020804] text-zinc-400";
-                    const cardTone =
-                      item.months === 1
-                        ? "border-cyan-300/55 shadow-[0_0_28px_rgba(34,211,238,.16)]"
-                        : item.months === 3
-                          ? "border-cyan-300/50 shadow-[0_0_26px_rgba(34,211,238,.14)]"
-                          : item.months === 6
-                            ? "border-[#1eff7a]/48 shadow-[0_0_26px_rgba(30,255,122,.14)]"
-                            : "border-[#1eff7a]/55 shadow-[0_0_30px_rgba(30,255,122,.16)]";
-                    const cardGradient =
-                      item.months === 1
-                        ? "radial-gradient(circle at 18% 12%, rgba(34,211,238,.42), transparent 34%), linear-gradient(155deg, rgba(9,64,72,.96) 0%, rgba(5,34,38,.98) 38%, rgba(2,8,4,1) 100%)"
-                        : item.months === 3
-                          ? "radial-gradient(circle at 18% 12%, rgba(103,232,249,.34), transparent 34%), linear-gradient(155deg, rgba(8,52,62,.96) 0%, rgba(4,28,34,.98) 42%, rgba(2,8,4,1) 100%)"
-                          : item.months === 6
-                            ? "radial-gradient(circle at 18% 12%, rgba(30,255,122,.36), transparent 34%), linear-gradient(155deg, rgba(5,70,31,.96) 0%, rgba(3,36,18,.98) 42%, rgba(2,8,4,1) 100%)"
-                            : "radial-gradient(circle at 18% 12%, rgba(30,255,122,.42), transparent 34%), linear-gradient(155deg, rgba(8,82,35,.96) 0%, rgba(3,42,20,.98) 42%, rgba(2,8,4,1) 100%)";
-                    const cardBorderStyle =
-                      item.months === 1
-                        ? { borderColor: "rgba(103, 232, 249, 0.95)", boxShadow: "0 0 0 1px rgba(34,211,238,.35), 0 0 24px rgba(34,211,238,.22)" }
-                        : item.months === 3
-                          ? { borderColor: "rgba(103, 232, 249, 0.9)", boxShadow: "0 0 0 1px rgba(34,211,238,.3), 0 0 22px rgba(34,211,238,.18)" }
-                          : item.months === 6
-                            ? { borderColor: "rgba(30, 255, 122, 0.9)", boxShadow: "0 0 0 1px rgba(30,255,122,.28), 0 0 22px rgba(30,255,122,.18)" }
-                            : { borderColor: "rgba(30, 255, 122, 0.98)", boxShadow: "0 0 0 1px rgba(30,255,122,.34), 0 0 26px rgba(30,255,122,.22)" };
-                    const statusLabel = rewardIsClaimed
-                      ? "Cobrado"
-                      : unlocked && rewardIsValid
-                        ? "Disponible"
-                        : unlocked
-                          ? "Por agregar"
-                          : "Pendiente";
-
-                    return (
-                      <div key={item.months} className="relative">
-                        <div
-                          className={`relative z-10 flex h-full flex-col overflow-hidden rounded-[34px] border p-4 transition duration-300 hover:-translate-y-1 sm:p-5 lg:min-h-[310px] ${cardTone}`}
-                          style={{ borderRadius: "34px", background: cardGradient, ...cardBorderStyle }}
-                        >
-                          <div className="flex items-center justify-center">
-                            <div className={`${progressTone} flex h-14 w-14 items-center justify-center border-0 bg-transparent shadow-none`}>
-                              <Icon size={28} />
-                            </div>
-                          </div>
-
-                          <div className="mt-5 text-center">
-                            <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#63ff9b]">
-                              {titleMonthText}
-                            </p>
-                            <h4 className="mt-2 text-xl font-black leading-tight text-white">
-                              {item.reward}
-                            </h4>
-                          </div>
-
-                          <div className="mt-5 flex flex-wrap justify-center gap-2 text-center">
-                            <span className={`inline-flex rounded-full px-3 py-1 text-xs font-black ${unlocked ? "bg-cyan-300/15 text-cyan-100" : "bg-zinc-700/40 text-zinc-300"}`}>
-                              {statusLabel}
-                            </span>
-                            {!unlocked && isVip && daysLeft !== null && (
-                              <span className="inline-flex rounded-full border border-[#1eff7a]/25 bg-[#1eff7a]/10 px-3 py-1 text-xs font-black text-[#63ff9b]">
-                                Faltan {daysLeft} día(s)
-                              </span>
-                            )}
-                            {!isVip && (
-                              <span className="inline-flex rounded-full border border-red-400/25 bg-red-500/10 px-3 py-1 text-xs font-black text-red-200">
-                                Requiere VIP activo
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="mt-auto pt-5">
-                            <div className="flex flex-wrap items-center justify-center gap-2 text-center">
-                              <button
-                                type="button"
-                                onClick={() => rewardIsValid && onGoToPremios?.()}
-                                disabled={!rewardIsValid}
-                                className={`rounded-2xl border px-3 py-2 text-xs font-black transition ${rewardIsValid ? "border-cyan-300/35 bg-cyan-300/10 text-cyan-100 hover:border-cyan-200" : "cursor-not-allowed border-white/10 bg-white/5 text-zinc-500"}`}
-                              >
-                                Ver regalo
-                              </button>
-                              <span className={`inline-flex rounded-2xl border px-3 py-2 text-xs font-black ${rewardIsClaimed ? "border-[#1eff7a]/30 bg-[#1eff7a]/10 text-[#63ff9b]" : unlocked && rewardIsValid ? "border-cyan-300/30 bg-cyan-300/10 text-cyan-100" : unlocked ? "border-yellow-300/25 bg-yellow-300/10 text-yellow-100" : "border-white/10 bg-white/5 text-zinc-400"}`}>
-                                {rewardIsClaimed ? "Estatus: Ya se cobró" : unlocked && rewardIsValid ? "Estatus: Disponible" : unlocked ? "Estatus: Por agregar" : "Estatus: Pendiente"}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-
-        </Card>
-      </div>
-
-
-      <style jsx global>{`
-        @keyframes vipOverlayIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        @keyframes vipModalIn {
-          from { opacity: 0; transform: translateY(10px) scale(.97); }
-          to { opacity: 1; transform: translateY(0) scale(1); }
-        }
-      `}</style>
-
-      {benefitsModalOpen && typeof document !== "undefined" && createPortal(
-        <div className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-black/88 px-3 py-4 backdrop-blur-xl" style={{ isolation: "isolate", animation: "vipOverlayIn 180ms ease-out" }}>
-          <div className="relative w-full overflow-hidden rounded-2xl border border-cyan-300/35 bg-black text-white shadow-[0_0_48px_rgba(34,211,238,.22)]" style={{ maxWidth: "430px", maxHeight: "76dvh", animation: "vipModalIn 220ms cubic-bezier(.22,1,.36,1)" }}>
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(34,211,238,.20),transparent_34%),radial-gradient(circle_at_bottom_right,rgba(30,255,122,.16),transparent_36%),linear-gradient(180deg,#000_0%,#010604_100%)]" />
-            <div className="pointer-events-none absolute left-0 top-0 h-1 w-full bg-gradient-to-r from-cyan-300 via-[#1eff7a] to-cyan-300" />
-
-            <div className="sticky top-0 z-30 flex items-start justify-between gap-3 border-b border-cyan-300/20 bg-black px-3 py-2.5">
-              <div className="min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-[0.38em] text-cyan-200 sm:text-xs">GKG VIP</p>
-                <h3 className="mt-0.5 text-lg font-black italic text-white drop-shadow-[0_3px_0_rgba(0,0,0,.85)] sm:text-xl">
-                  Beneficios VIP
-                </h3>
-                <p className="mt-1 max-w-xs text-[10px] leading-4 text-zinc-300">
-                  Descuentos, sorteos exclusivos y ventajas reales para miembros activos de Ganker Games.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setBenefitsModalOpen(false)}
-                className="relative z-40 shrink-0 rounded-lg border border-cyan-300/45 bg-cyan-300/14 px-2.5 py-1.5 text-[10px] font-black text-cyan-100 shadow-[0_0_20px_rgba(34,211,238,.22)] transition hover:border-cyan-200 hover:bg-cyan-300/20"
-              >
-                Cerrar
-              </button>
-            </div>
-
-            <div className="relative z-10 overflow-y-auto bg-black p-2.5 pb-5" style={{ maxHeight: "calc(76dvh - 92px)" }}>
-              <div className="mb-2 overflow-hidden rounded-xl border border-[#1eff7a]/35 bg-[#020804] shadow-[0_0_24px_rgba(30,255,122,.12)]">
-                <div className="grid gap-0">
-                  <div className="relative overflow-hidden bg-[radial-gradient(circle_at_20%_20%,rgba(30,255,122,.24),transparent_30%),linear-gradient(135deg,#031f10,#000)] p-2.5">
-                    <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full border border-[#1eff7a]/20 bg-[#1eff7a]/10 blur-xl" />
-                    <p className="relative text-[9px] font-black uppercase tracking-[0.22em] text-[#63ff9b]">Beneficio destacado</p>
-                    <h4 className="relative mt-1 text-sm font-black italic text-white">Sorteo mensual VIP</h4>
-                    <p className="relative mt-1 max-w-xs text-[10px] font-bold leading-3 text-[#c9ffd8]">
-                      Cada mes los miembros VIP participan para ganar hasta <span className="text-[#63ff9b]">2,400 paVos</span>.
-                    </p>
-                    <div className="relative mt-1.5 inline-flex items-center gap-1.5 rounded-lg border border-[#1eff7a]/30 bg-black px-2 py-1 shadow-[0_0_14px_rgba(30,255,122,.12)]">
-                      <Coins className="text-[#63ff9b]" size={15} />
-                      <span className="text-sm font-black text-white">2,400 paVos</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-1.5">
-                {benefitCards.map((benefit, index) => {
-                  const Icon = benefit.icon;
-                  const isGold = benefit.accent === "gold";
-                  const isGreen = benefit.accent === "green";
-                  const colorClasses = isGold
-                    ? {
-                        border: "border-yellow-300/45",
-                        bg: "bg-[linear-gradient(135deg,#141202,#020804)]",
-                        icon: "text-yellow-200",
-                        iconBox: "border-yellow-300/35 bg-yellow-300/12 shadow-[0_0_24px_rgba(253,224,71,.16)]",
-                        badge: "border-yellow-300/25 bg-yellow-300/10 text-yellow-100",
-                      }
-                    : isGreen
-                      ? {
-                          border: "border-[#1eff7a]/35",
-                          bg: "bg-[linear-gradient(135deg,#04190d,#000)]",
-                          icon: "text-[#63ff9b]",
-                          iconBox: "border-[#1eff7a]/35 bg-[#1eff7a]/12 shadow-[0_0_24px_rgba(30,255,122,.16)]",
-                          badge: "border-[#1eff7a]/25 bg-[#1eff7a]/10 text-[#8cffb1]",
-                        }
-                      : {
-                          border: "border-cyan-300/35",
-                          bg: "bg-[linear-gradient(135deg,#03161a,#000)]",
-                          icon: "text-cyan-200",
-                          iconBox: "border-cyan-300/35 bg-cyan-300/12 shadow-[0_0_24px_rgba(34,211,238,.16)]",
-                          badge: "border-cyan-300/25 bg-cyan-300/10 text-cyan-100",
-                        };
-
-                  return (
-                    <div
-                      key={benefit.title}
-                      className={`group relative min-h-[72px] overflow-hidden rounded-2xl border ${colorClasses.border} bg-black shadow-[0_0_12px_rgba(0,0,0,.42)] transition hover:-translate-y-0.5 hover:shadow-[0_0_18px_rgba(30,255,122,.10)]`}
-                    >
-                      <div className="pointer-events-none absolute inset-y-0 left-0 w-[84px] bg-[radial-gradient(circle_at_center,rgba(255,255,255,.10),transparent_62%)]" />
-                      <div className="pointer-events-none absolute -right-12 -top-12 h-32 w-32 rounded-full bg-white/5 blur-2xl" />
-                      <div className="relative grid min-h-[72px] grid-cols-[72px_1fr] items-stretch">
-                        <div className={`flex h-full min-h-[72px] w-[72px] items-center justify-center rounded-r-3xl border-r ${colorClasses.iconBox} ${colorClasses.icon}`}>
-                          <Icon size={23} className="block shrink-0" strokeWidth={2.4} />
-                        </div>
-                        <div className="flex min-w-0 flex-col items-center justify-center px-3 py-2 text-center">
-                          <span className={`mb-1 inline-flex rounded-full border px-2 py-0.5 text-[7px] font-black uppercase tracking-wide ${colorClasses.badge}`}>
-                            {benefit.badge}
-                          </span>
-                          <h4 className="text-[14px] font-black leading-tight text-white sm:text-[15px]">{benefit.title}</h4>
-                          <p className="mt-0.5 text-[10px] font-bold leading-3 text-zinc-300 sm:text-[11px]">{benefit.detail}</p>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
-
-      {rulesModalOpen && typeof document !== "undefined" && createPortal(
-        <div className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-black/92 px-3 py-4 backdrop-blur-xl" style={{ isolation: "isolate", animation: "vipOverlayIn 180ms ease-out" }}>
-          <div className="relative w-full overflow-hidden rounded-2xl border border-[#1eff7a]/35 bg-black text-white shadow-[0_0_80px_rgba(30,255,122,.24)]" style={{ maxWidth: "460px", maxHeight: "72dvh", animation: "vipModalIn 220ms cubic-bezier(.22,1,.36,1)" }}>
-            <div className="pointer-events-none absolute -right-20 -top-20 h-52 w-52 rounded-full bg-[#1eff7a]/16 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-24 -left-20 h-56 w-56 rounded-full bg-cyan-300/12 blur-3xl" />
-
-            <div className="sticky top-0 z-20 flex items-start justify-between gap-3 border-b border-[#1eff7a]/15 bg-black px-3 py-2">
-              <div className="min-w-0">
-                <p className="text-[9px] font-black uppercase tracking-[0.32em] text-[#63ff9b] sm:text-[10px]">GKG VIP</p>
-                <h3 className="mt-0.5 text-base font-black italic text-white drop-shadow-[0_3px_0_rgba(0,0,0,.70)] sm:text-lg">
-                  Reglas VIP
-                </h3>
-                <p className="mt-1 max-w-xs text-[9px] leading-4 text-zinc-300">
-                  Reglas claras para conservar tu membresía, antigüedad, días de gracia y recompensas.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRulesModalOpen(false)}
-                className="relative z-30 shrink-0 rounded-xl border border-[#1eff7a]/45 bg-[#1eff7a]/12 px-2.5 py-1.5 text-[11px] font-black text-[#63ff9b] shadow-[0_0_20px_rgba(30,255,122,.18)] transition hover:border-[#63ff9b] hover:bg-[#1eff7a]/18"
-              >
-                Cerrar
-              </button>
-            </div>
-
-            <div className="relative overflow-y-auto bg-black p-2.5" style={{ maxHeight: "calc(72dvh - 82px)" }}>
-              <div className="grid grid-cols-1 gap-1.5">
-                {vipRules.map((rule, index) => (
-                  <div
-                    key={rule}
-                    className="relative overflow-hidden rounded-xl border border-[#1eff7a]/20 bg-[#03110d] p-2.5 text-[11px] leading-4 text-zinc-100 shadow-[0_0_16px_rgba(30,255,122,.06)]"
-                  >
-                    <div className="pointer-events-none absolute right-0 top-0 h-20 w-20 rounded-full bg-[#1eff7a]/10 blur-3xl" />
-                    <div className="relative flex items-center gap-2.5">
-                      <span className="w-4 shrink-0 text-center text-xs font-black leading-none text-[#63ff9b]">
-                        {index + 1}
-                      </span>
-                      <span className="font-bold">{rule}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
-
-      {payModalOpen && typeof document !== "undefined" && createPortal(
-        <div className="fixed inset-0 z-[2147483647] flex items-center justify-center bg-black/92 px-3 py-4 backdrop-blur-xl" style={{ isolation: "isolate" }}>
-          <div className="w-full max-w-lg rounded-3xl border border-[#1eff7a]/25 bg-[#020804] p-6 shadow-[0_0_45px_rgba(30,255,122,.18)]">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-black uppercase tracking-[0.25em] text-[#63ff9b]">
-                  Pago VIP
-                </p>
-                <h3 className="mt-2 text-2xl font-black">Enviar comprobante</h3>
-                <p className="mt-2 text-sm leading-6 text-zinc-400">
-                  Llena todos los campos. Solo puedes pagar hasta 12 meses por solicitud.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setPayModalOpen(false)}
-                className="rounded-xl border border-[#1eff7a]/25 px-3 py-2 text-sm font-black text-[#63ff9b]"
-              >
-                Cerrar
-              </button>
-            </div>
-
-            <div className="mt-5 grid gap-4">
-              <Input
-                label="Usuario Ganker Games"
-                value={paymentUser}
-                onChange={setPaymentUser}
-                required
-              />
-
-              <label className="block">
-                <span className="mb-2 block text-sm font-black text-zinc-200">
-                  Meses a pagar <span className="text-[#1eff7a]">*</span>
-                </span>
-                <input
-                  type="number"
-                  min="1"
-                  max="12"
-                  value={paymentMonths}
-                  onChange={(event) => setPaymentMonths(event.target.value)}
-                  className="w-full rounded-2xl border border-[#1eff7a]/25 bg-[#021509] px-4 py-3 text-white outline-none focus:border-[#1eff7a]"
-                />
-              </label>
-
-              <div className="rounded-2xl border border-cyan-300/20 bg-cyan-300/10 p-4">
-                <p className="text-sm text-cyan-100">Cantidad a pagar</p>
-                <p className="mt-1 text-3xl font-black text-white">${paymentTotal} MXN</p>
-              </div>
-
-              <label className="block">
-                <span className="mb-2 block text-sm font-black text-zinc-200">
-                  Comprobante de pago <span className="text-[#1eff7a]">*</span>
-                </span>
-                <input
-                  type="file"
-                  accept="image/*,.pdf"
-                  onChange={handleReceiptChange}
-                  className="w-full rounded-2xl border border-[#1eff7a]/25 bg-[#021509] px-4 py-3 text-white file:mr-4 file:rounded-xl file:border-0 file:bg-[#1eff7a] file:px-3 file:py-2 file:font-black file:text-black"
-                />
-                {paymentReceipt && (
-                  <p className="mt-2 text-xs text-[#63ff9b]">
-                    Archivo seleccionado: {paymentReceipt.name}
-                  </p>
-                )}
-              </label>
-
-              {paymentMessage && (
-                <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">
-                  {paymentMessage}
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={sendVipPaymentWhatsApp}
-                className="rounded-2xl bg-[#1eff7a] px-5 py-4 font-black text-black hover:brightness-110"
-              >
-                Enviar solicitud por WhatsApp
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
-    </section>
-  );
-}
-
-
-
-function VIPPrizesTab({ profile, user, supabase }) {
-  const [rewards, setRewards] = useState([]);
-  const [loadingRewards, setLoadingRewards] = useState(true);
-  const [message, setMessage] = useState("");
-  const [claimModalOpen, setClaimModalOpen] = useState(false);
-  const [selectedReward, setSelectedReward] = useState(null);
-  const [fortniteToSend, setFortniteToSend] = useState(profile?.fortnite_user || "");
-  const [shopItems, setShopItems] = useState([]);
-  const [shopLoading, setShopLoading] = useState(false);
-  const [shopSearch, setShopSearch] = useState("");
-  const [selectedShopItem, setSelectedShopItem] = useState(null);
-  const [confirmingClaim, setConfirmingClaim] = useState(false);
-
-  function normalizePrizeText(value) {
-    return String(value || "")
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "");
-  }
-
-  function getRewardShopRules(reward) {
-    const name = normalizePrizeText(reward?.reward_name);
-
-    if (name.includes("club")) {
-      return {
-        type: "club",
-        textOptions: [
-          {
-            id: "club-fortnite",
-            name: "1 mes de Club Fortnite",
-            price: 110,
-            image: "",
-            source: "beneficio",
-          },
-        ],
-      };
-    }
-
-    if (name.includes("pase de batalla") && !name.includes("lote")) {
-      return {
-        type: "battle_pass",
-        textOptions: [
-          {
-            id: "pase-batalla",
-            name: "Pase de batalla",
-            price: 90,
-            image: "",
-            source: "beneficio",
-          },
-        ],
-      };
-    }
-
-    if (name.includes("emote") || name.includes("gesto")) {
-      return { type: "emote", textOptions: [] };
-    }
-
-    if (name.includes("skin") || name.includes("atuendo")) {
-      return { type: "skin", textOptions: [] };
-    }
-
-    if (name.includes("mochila") || name.includes("backpack") || name.includes("back bling")) {
-      return { type: "backpack", textOptions: [] };
-    }
-
-    if (name.includes("pico") || name.includes("pickaxe")) {
-      return { type: "pickaxe", textOptions: [] };
-    }
-
-    if (name.includes("planeador") || name.includes("ala delta") || name.includes("glider")) {
-      return { type: "glider", textOptions: [] };
-    }
-
-    if (name.includes("envoltorio") || name.includes("camuflaje") || name.includes("wrap")) {
-      return { type: "wrap", textOptions: [] };
-    }
-
-    if (name.includes("lote") || name.includes("bundle")) {
-      const limit = name.includes("3000") || name.includes("3,000") ? 3000 : 2000;
-      const textOptions = [];
-
-      if (name.includes("pase de batalla")) {
-        textOptions.push({
-          id: "pase-batalla",
-          name: "Pase de batalla",
-          price: 90,
-          image: "",
-          source: "beneficio",
-        });
-      }
-
-      if (name.includes("club")) {
-        textOptions.push({
-          id: "club-fortnite",
-          name: "1 mes de Club Fortnite",
-          price: 110,
-          image: "",
-          source: "beneficio",
-        });
-      }
-
-      return { type: "bundle", priceLimit: limit, textOptions };
-    }
-
-    return { type: "any", textOptions: [] };
-  }
-
-  function itemMatchesReward(item, rules) {
-    const haystack = normalizePrizeText(
-      [
-        item.name,
-        item.type,
-        item.typeDisplay,
-        item.category,
-        item.categories?.join(" "),
-        item.source,
-      ].filter(Boolean).join(" ")
-    );
-
-    const price = Number(item.price || 0);
-
-    if (rules.type === "any") return true;
-    if (rules.type === "club" || rules.type === "battle_pass") return false;
-
-    if (rules.type === "bundle") {
-      const isBundle =
-        item.isBundle ||
-        haystack.includes("bundle") ||
-        haystack.includes("lote") ||
-        haystack.includes("paquete");
-
-      return isBundle && (!rules.priceLimit || price <= rules.priceLimit);
-    }
-
-    if (rules.type === "skin") {
-      return haystack.includes("outfit") || haystack.includes("atuendo") || haystack.includes("skin");
-    }
-
-    if (rules.type === "emote") {
-      return haystack.includes("emote") || haystack.includes("gesto") || haystack.includes("baile");
-    }
-
-    if (rules.type === "backpack") {
-      return haystack.includes("backpack") || haystack.includes("back bling") || haystack.includes("mochila");
-    }
-
-    if (rules.type === "pickaxe") {
-      return haystack.includes("pickaxe") || haystack.includes("pico") || haystack.includes("herramienta");
-    }
-
-    if (rules.type === "glider") {
-      return haystack.includes("glider") || haystack.includes("planeador") || haystack.includes("ala delta");
-    }
-
-    if (rules.type === "wrap") {
-      return haystack.includes("wrap") || haystack.includes("envoltorio") || haystack.includes("camuflaje");
-    }
-
-    return true;
-  }
-
-  async function loadRewards() {
-    if (!user?.id) {
-      setLoadingRewards(false);
-      return;
-    }
-
-    setLoadingRewards(true);
-
-    try {
-      const { data, error } = await supabase
-        .from("vip_rewards")
-        .select("*")
-        .eq("profile_id", user.id)
-        .gte("valid_until", new Date().toISOString())
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-
-      setRewards(data || []);
-    } catch (error) {
-      setMessage(error.message || "No se pudieron cargar tus premios.");
-    } finally {
-      setLoadingRewards(false);
-    }
-  }
-
-  useEffect(() => {
-    loadRewards();
-  }, [user?.id]);
-
-  async function loadShopItems(reward) {
-    setShopLoading(true);
-    setShopItems([]);
-
-    const rules = getRewardShopRules(reward);
-
-    try {
-      const response = await fetch("/api/fortnite-shop", {
-        method: "GET",
-        cache: "no-store",
-      });
-
-      const result = await response.json();
-      const apiItems = Array.isArray(result.items) ? result.items : [];
-
-      const filteredApiItems = apiItems
-        .filter((item) => itemMatchesReward(item, rules))
-        .sort((a, b) => {
-          const priceA = Number(a.price || 0);
-          const priceB = Number(b.price || 0);
-
-          if (priceA !== priceB) return priceA - priceB;
-
-          return String(a.name || "").localeCompare(String(b.name || ""));
-        })
-        .slice(0, 120);
-
-      const merged = [
-        ...(rules.textOptions || []),
-        ...filteredApiItems,
-      ];
-
-      setShopItems(merged);
-    } catch (error) {
-      setShopItems(rules.textOptions || []);
-      setMessage(
-        rules.textOptions?.length
-          ? "La tienda no cargó, pero puedes seleccionar el beneficio directo."
-          : "No se pudo cargar la Tienda Fortnite actual. Inténtalo de nuevo."
-      );
-    } finally {
-      setShopLoading(false);
-    }
-  }
-
-  function openClaimModal(reward) {
-    setSelectedReward(reward);
-    setSelectedShopItem(null);
-    setShopSearch("");
-    setFortniteToSend(profile?.fortnite_user || profile?.ganker_user || "");
-    setClaimModalOpen(true);
-    loadShopItems(reward);
-  }
-
-  async function confirmClaimReward() {
-    if (!selectedReward) return;
-
-    if (!fortniteToSend.trim()) {
-      setMessage("Escribe el usuario de Fortnite a enviar.");
-      return;
-    }
-
-    if (!selectedShopItem) {
-      setMessage("Selecciona el objeto o beneficio que quieres reclamar.");
-      return;
-    }
-
-    const confirmed =
-      typeof window === "undefined"
-        ? true
-        : window.confirm("¿Seguro que quieres reclamar este premio? Se enviará la solicitud a Ganker Games y quedará como procesando regalo.");
-
-    if (!confirmed) return;
-
-    setConfirmingClaim(true);
-    setMessage("");
-
-    try {
-      const itemText = `${selectedShopItem.name} · ${selectedShopItem.price || 0} paVos`;
-
-      const { error } = await supabase.rpc("request_reward_claim", {
-        reward_id_input: selectedReward.id,
-        fortnite_user_input: fortniteToSend.trim(),
-        requested_item_input: itemText,
-      });
-
-      if (error) throw error;
-
-      const text = [
-        "🎁 Solicitud de reclamo de premio GKG",
-        "",
-        `Usuario Ganker Games: ${profile?.ganker_user || user?.email || "GKG"}`,
-        `Usuario Fortnite a enviar: ${fortniteToSend.trim()}`,
-        `Premio: ${selectedReward.reward_name}`,
-        `Tipo: ${selectedReward.reward_type === "sorteo" ? "PREMIO SORTEO" : "PREMIO VIP"}`,
-        `Objeto elegido: ${itemText}`,
-        `Vigencia: ${formatDateForVip(selectedReward.valid_until)}`,
-        "",
-        "Confirmo que quiero reclamar este premio.",
-      ].join("\\n");
-
-      if (typeof window !== "undefined") {
-        window.open(`https://wa.me/${GKG_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`, "_blank");
-      }
-
-      setRewards((current) =>
-        current.map((reward) =>
-          reward.id === selectedReward.id
-            ? {
-                ...reward,
-                status: "processing",
-                claim_fortnite_user: fortniteToSend.trim(),
-                claim_requested_item: itemText,
-                claim_requested_at: new Date().toISOString(),
-              }
-            : reward
-        )
-      );
-
-      await loadRewards();
-
-      setClaimModalOpen(false);
-      setSelectedReward(null);
-      setSelectedShopItem(null);
-      setMessage("Premio enviado a revisión. Estado: procesando regalo.");
-    } catch (error) {
-      setMessage(error.message || "No se pudo reclamar el premio.");
-    } finally {
-      setConfirmingClaim(false);
-    }
-  }
-
-  const filteredShopItems = shopItems.filter((item) =>
-    item.name.toLowerCase().includes(shopSearch.trim().toLowerCase())
-  );
-
-  return (
-    <section className="mx-auto max-w-7xl px-3 py-5 sm:px-4 sm:py-8">
-      <Card>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-xs font-black uppercase tracking-[0.28em] text-[#63ff9b]">
-              Premios GKG
-            </p>
-            <h2 className="mt-2 text-3xl font-black italic">
-              Recompensas y premios disponibles
-            </h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-400">
-              Aquí aparecen tus premios VIP y premios de sorteo. Los premios VIP tienen vigencia de 1 año; los premios no VIP tienen vigencia de 6 meses.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={loadRewards}
-            className="rounded-2xl border border-[#1eff7a]/30 bg-[#021509] px-5 py-3 text-sm font-black text-[#63ff9b] hover:border-[#63ff9b]"
-          >
-            Actualizar
-          </button>
-        </div>
-
-        {message && (
-          <div className="mt-5 rounded-2xl border border-[#1eff7a]/20 bg-[#021509] p-3 text-sm text-zinc-200">
-            {message}
-          </div>
-        )}
-
-        {loadingRewards ? (
-          <p className="mt-6 text-zinc-400">Cargando premios...</p>
-        ) : rewards.length ? (
-          <div className="mt-6 grid auto-rows-fr gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {rewards.map((reward) => {
-              const status = reward.status || "available";
-              const isClaimed = status === "claimed";
-              const isProcessing = status === "processing";
-              const isSorteoReward = reward.reward_type === "sorteo";
-              const typeLabel = isSorteoReward ? "PREMIO SORTEO" : "PREMIO VIP";
-
-              return (
-                <div
-                  key={reward.id}
-                  className={`flex h-full min-h-[300px] flex-col items-center rounded-3xl border p-5 text-center ${
-                    isSorteoReward
-                      ? "border-yellow-300/30 bg-[radial-gradient(circle_at_top,rgba(250,204,21,.15),transparent_38%),#03170c]"
-                      : "border-cyan-300/20 bg-[radial-gradient(circle_at_top,rgba(34,211,238,.14),transparent_35%),#03170c]"
-                  }`}
-                >
-                  <div className="min-h-[142px] w-full">
-                    <p className={`text-xs font-black uppercase tracking-[0.18em] ${
-                      reward.reward_type === "sorteo" ? "text-yellow-300" : "text-cyan-200"
-                    }`}>
-                      {typeLabel} {reward.milestone_months ? `· ${reward.milestone_months} mes${reward.milestone_months === 1 ? "" : "es"}` : ""}
-                    </p>
-
-                    <h3 className="mt-3 min-h-[58px] text-xl font-black leading-tight text-white">
-                      {reward.reward_name}
-                    </h3>
-
-                    <p className="mt-2 text-sm text-zinc-400">
-                      Vigencia: {formatDateForVip(reward.valid_until)}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 flex w-full flex-wrap items-center justify-center gap-2">
-                    <span
-                      className={`inline-flex w-36 justify-center rounded-full px-3 py-1 text-xs font-black ${
-                        isClaimed
-                          ? "bg-[#1eff7a]/10 text-[#63ff9b]"
-                          : isProcessing
-                            ? "bg-red-500/15 text-red-200"
-                            : isSorteoReward
-                              ? "bg-yellow-300/10 text-yellow-100"
-                              : "bg-cyan-300/10 text-cyan-200"
-                      }`}
-                    >
-                      {isClaimed ? "Cobrado" : isProcessing ? "Procesando regalo" : "Disponible"}
-                    </span>
-                  </div>
-
-                  {isProcessing && (
-                    <div className="mt-4 w-full rounded-2xl border border-red-500/25 bg-red-500/10 p-3 text-center text-xs leading-5 text-red-100">
-                      <p><strong>Solicitado:</strong> {reward.claim_requested_item || "Objeto pendiente"}</p>
-                      <p><strong>Usuario Fortnite:</strong> {reward.claim_fortnite_user || "No indicado"}</p>
-                    </div>
-                  )}
-
-                  {isClaimed || isProcessing ? (
-                    <div className={`mt-auto w-full rounded-2xl border px-4 py-3 text-center font-black ${
-                      isClaimed
-                        ? "border-[#1eff7a]/20 bg-[#1eff7a]/10 text-[#63ff9b]"
-                        : "border-red-500/30 bg-red-500/10 text-red-200"
-                    }`}>
-                      {isClaimed ? "Premio cobrado" : "Procesando regalo"}
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => openClaimModal(reward)}
-                      className={`mt-auto w-full rounded-2xl px-4 py-3 font-black text-black transition hover:brightness-110 ${
-                        isSorteoReward ? "bg-yellow-300" : "bg-[#1eff7a]"
-                      }`}
-                    >
-                      Reclamar premio
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="mt-6 rounded-3xl border border-[#1eff7a]/15 bg-[#021509] p-6 text-center">
-            <Trophy className="mx-auto text-[#63ff9b]" size={38} />
-            <p className="mt-3 font-black">Aún no tienes premios desbloqueados.</p>
-            <p className="mt-2 text-sm text-zinc-400">
-              Cuando ganes sorteos o cumplas meses VIP, aparecerán aquí.
-            </p>
-          </div>
-        )}
-      </Card>
-
-      {claimModalOpen && selectedReward && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/82 px-4 backdrop-blur-md">
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-[32px] border border-[#1eff7a]/25 bg-[#020804] p-6 text-white shadow-[0_0_45px_rgba(30,255,122,.18)]">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-black uppercase tracking-[0.24em] text-[#63ff9b]">
-                  Reclamar premio
-                </p>
-                <h3 className="mt-2 text-2xl font-black">{selectedReward.reward_name}</h3>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setClaimModalOpen(false)}
-                className="rounded-2xl border border-[#1eff7a]/30 px-4 py-2 text-sm font-black text-[#63ff9b]"
-              >
-                Cerrar
-              </button>
-            </div>
-
-            <div className="mt-5 grid gap-4">
-              <label>
-                <span className="mb-2 block text-sm font-black">
-                  Usuario de Fortnite a enviar
-                </span>
-                <input
-                  type="text"
-                  value={fortniteToSend}
-                  onChange={(event) => setFortniteToSend(event.target.value)}
-                  className="w-full rounded-2xl border border-[#1eff7a]/25 bg-[#021509] px-4 py-3 text-white outline-none focus:border-[#1eff7a]"
-                />
-              </label>
-
-              <div>
-                <span className="mb-2 block text-sm font-black">
-                  Selecciona objeto de la Tienda Fortnite actual
-                </span>
-                <input
-                  type="text"
-                  value={shopSearch}
-                  onChange={(event) => setShopSearch(event.target.value)}
-                  placeholder="Buscar objeto..."
-                  className="w-full rounded-2xl border border-[#1eff7a]/25 bg-[#021509] px-4 py-3 text-white outline-none focus:border-[#1eff7a]"
-                />
-
-                <div className="mt-3 max-h-80 space-y-2 overflow-y-auto pr-1">
-                  {shopLoading ? (
-                    <p className="rounded-2xl border border-[#1eff7a]/15 bg-[#021509] p-4 text-sm text-zinc-400">
-                      Cargando tienda actual...
-                    </p>
-                  ) : filteredShopItems.length ? (
-                    filteredShopItems.map((item) => (
-                      <button
-                        type="button"
-                        key={item.id}
-                        onClick={() => setSelectedShopItem(item)}
-                        className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition ${
-                          selectedShopItem?.id === item.id
-                            ? "border-[#1eff7a] bg-[#1eff7a]/10"
-                            : "border-[#1eff7a]/15 bg-[#021509] hover:border-[#63ff9b]"
-                        }`}
-                      >
-                        {item.image ? (
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                            className="h-14 w-14 rounded-xl object-contain"
-                          />
-                        ) : (
-                          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#1eff7a]/10 text-[#63ff9b]">
-                            <Gift size={24} />
-                          </div>
-                        )}
-
-                        <div>
-                          <p className="font-black text-white">{item.name}</p>
-                          <p className="text-xs text-zinc-400">
-                            {item.price || 0} paVos {item.typeDisplay ? `· ${item.typeDisplay}` : ""}
-                          </p>
-                        </div>
-                      </button>
-                    ))
-                  ) : (
-                    <p className="rounded-2xl border border-[#1eff7a]/15 bg-[#021509] p-4 text-sm text-zinc-400">
-                      No se encontraron objetos para este tipo de premio en la tienda actual.
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {selectedShopItem && (
-                <div className="rounded-2xl border border-cyan-300/20 bg-cyan-300/10 p-4 text-sm">
-                  Objeto seleccionado: <strong>{selectedShopItem.name}</strong> · {selectedShopItem.price || 0} paVos
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={confirmClaimReward}
-                disabled={confirmingClaim}
-                className="rounded-2xl bg-[#1eff7a] px-5 py-4 font-black text-black transition hover:brightness-110 disabled:opacity-60"
-              >
-                {confirmingClaim ? "Enviando..." : "Confirmar reclamo por WhatsApp"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
 
 
 function SimpleTab({ title, icon: Icon, children }) {

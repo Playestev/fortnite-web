@@ -28,7 +28,7 @@ export default function PrivacyNoticePage() {
           <li>Datos de cuenta y perfil: nombre, apellidos, usuario de Ganker Games, correo electrónico, fecha de nacimiento, nacionalidad, país y foto de perfil.</li>
           <li>Datos opcionales de contacto y perfil: número telefónico o WhatsApp, redes sociales, etiquetas, intereses, preferencias de privacidad y notificaciones.</li>
           <li>Datos de comunidad: comentarios, reacciones, estado de presencia, actividad visible y contenido que decidas publicar dentro de tu perfil.</li>
-          <li>Datos de sorteos y dinámicas: usuario participante, condición VIP, participaciones, premios, información de contacto proporcionada para la dinámica, calificación de servicio y comentario.</li>
+          <li>Datos de sorteos y dinámicas: usuario participante, participaciones, premios, cupones, información de contacto proporcionada para la dinámica, calificación de servicio y comentario. Los registros de membresías anteriores se conservan en el panel privado de administración.</li>
           <li>Datos técnicos y de seguridad: identificadores de sesión, registros técnicos necesarios, dirección IP transformada mediante hash, huella técnica del dispositivo transformada mediante hash, fecha de registro y caché técnica de la PWA.</li>
         </LegalList>
         <p>
@@ -41,7 +41,7 @@ export default function PrivacyNoticePage() {
         <LegalList>
           <li>Crear y administrar tu cuenta, autenticar tu acceso y permitir la recuperación del perfil.</li>
           <li>Mostrar tu perfil y tu participación en la comunidad conforme a tus preferencias de privacidad.</li>
-          <li>Gestionar sorteos, dinámicas, participaciones ponderadas, premios y beneficios VIP.</li>
+          <li>Gestionar sorteos, dinámicas, participaciones, premios y canjes de cupones. Las referencias autorizadas se pueden publicar en la tienda sin mostrar el usuario ni sus datos de contacto.</li>
           <li>Prevenir duplicidades, fraude, abuso de enlaces personalizados y actividades contrarias a las reglas.</li>
           <li>Atender dudas, solicitudes, reportes y ejercicios de derechos relacionados con tu información.</li>
           <li>Mantener la seguridad, continuidad y funcionamiento técnico de la plataforma.</li>

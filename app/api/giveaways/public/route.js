@@ -173,13 +173,13 @@ async function getMonthParticipants(supabase, monthKey) {
     throw new Error(error.message);
   }
 
-  return data || [];
+  return (data || []).map(({fortnite_name,registros,participaciones})=>({fortnite_name,registros,participaciones}));
 }
 
 async function getPreviousMonthParticipants(supabase, monthKey) {
   const { data, error } = await supabase
     .from("giveaway_month_participant_snapshots")
-    .select("fortnite_name, normalized_name, is_vip, registros, participaciones")
+    .select("fortnite_name, registros, participaciones")
     .eq("month_key", monthKey)
     .order("participaciones", { ascending: false })
     .order("registros", { ascending: false })
@@ -197,6 +197,7 @@ async function getMonthWinners(supabase, monthKey) {
     .from("giveaway_winners")
     .select("*")
     .eq("month_key", monthKey)
+    .in("prize_type",["monthly","frequent"])
     .order("selected_at", { ascending: true });
 
   if (error) {

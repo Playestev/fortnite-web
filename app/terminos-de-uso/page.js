@@ -24,7 +24,7 @@ export default function TermsPage() {
       <LegalSection title="2. Objeto del servicio">
         <p>
           La plataforma permite acceder a contenidos gamer, perfiles de comunidad, dinámicas, sorteos, premios,
-          beneficios VIP, referencias de tienda y funciones relacionadas con Ganker Games. Algunas secciones pueden
+          cupones, referencias de tienda y funciones relacionadas con Ganker Games. Algunas secciones pueden
           modificarse, suspenderse o ampliarse conforme evolucione el proyecto.
         </p>
       </LegalSection>
@@ -69,16 +69,15 @@ export default function TermsPage() {
       <LegalSection title="7. Sorteos, dinámicas y premios">
         <LegalList>
           <li>Cada dinámica puede incluir requisitos, fechas, categorías, límites y mecanismos de participación específicos.</li>
-          <li>Las participaciones VIP podrán tener ponderaciones especiales cuando así se indique en las reglas aplicables.</li>
           <li>Los ganadores serán determinados conforme al mecanismo informado para cada dinámica y podrán requerir validación de identidad o contacto.</li>
           <li>Cuando un premio no pueda entregarse por causas ajenas a Ganker Games, se buscará una alternativa razonable de valor comparable cuando resulte aplicable.</li>
           <li>El uso de datos para sorteos se rige por el Aviso de privacidad.</li>
         </LegalList>
       </LegalSection>
 
-      <LegalSection title="8. Beneficios VIP, precios y referencias de tienda">
+      <LegalSection title="8. Cupones, precios y referencias de tienda">
         <p>
-          Los beneficios VIP, precios, referencias y promociones pueden cambiar. Antes de cualquier compra o contratación
+          Los precios, referencias y promociones pueden cambiar. Antes de cualquier compra o contratación
           se informarán las condiciones aplicables. Salvo indicación expresa, Ganker Games no ofrece cobros recurrentes
           automáticos. Si en el futuro se habilita una membresía con renovación automática, se informará previamente y se
           ofrecerá un mecanismo de cancelación conforme a la normativa aplicable.

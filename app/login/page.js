@@ -1,6 +1,7 @@
 "use client";
 
 import { NovemberBackdrop, NovemberSwitch, useNovemberTheme } from "../_components/NovemberTheme";
+import { GkgCloseIcon } from "../_components/GkgIcons";
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -1223,7 +1224,7 @@ export default function LoginPage() {
                 disabled={restoreLoading}
                 className="rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 font-black text-red-300 transition hover:bg-red-500/20 disabled:opacity-60"
               >
-                No quiero restaurarlo
+                <span className="inline-flex items-center gap-2"><GkgCloseIcon size={22}/>No quiero restaurarlo</span>
               </button>
             </div>
           </div>

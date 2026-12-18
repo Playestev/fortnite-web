@@ -2,6 +2,8 @@
 
 import { NovemberBackdrop, NovemberSwitch, useNovemberTheme } from "../../../_components/NovemberTheme";
 import GkgWall from "../../../_components/GkgWall";
+import GkgTileDrawer, { GkgNavigationTile } from "../../../_components/GkgTileDrawer";
+import { GkgProfileIcon, GkgSessionIcon } from "../../../_components/GkgIcons";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -21,12 +23,8 @@ import {
   Gamepad2,
   Gift,
   Globe2,
-  LogOut,
   Menu,
-  X,
-  Crown,
   Settings,
-  ChevronRight,
   Star,
   Ticket,
   Trophy,
@@ -73,17 +71,6 @@ const games = [
     gradient: "from-slate-400 via-zinc-700 to-black",
   },
 ];
-
-function getVipLevelFromMonths(months) {
-  const cleanMonths = Math.max(0, Number(months || 0));
-  if (cleanMonths <= 12) return 1;
-  return Math.ceil(cleanMonths / 12);
-}
-
-function getVipBadgeLabelFromMonths(months) {
-  const level = getVipLevelFromMonths(months);
-  return level > 1 ? `GKG VIP ${level}` : "GKG VIP";
-}
 
 const TAG_COLOR_CLASSES = [
   "border-[#1eff7a]/45 bg-[#1eff7a]/12 text-[#63ff9b] shadow-[0_0_12px_rgba(30,255,122,.14)]",
@@ -216,6 +203,7 @@ function AvatarDisplay({ src, alt, status = "offline", size = "lg" }) {
   return (
     <div
       className={`relative shrink-0 rounded-full border-4 bg-black ${sizes[size] || sizes.lg} ${config.border} ${config.shadow}`}
+      data-gkg-avatar-status={status}
       title={alt}
     >
       {src ? (
@@ -279,96 +267,12 @@ function InfoRow({ icon: Icon, label, value }) {
   );
 }
 
-function PublicProfileTabsDrawer({ open, items, activeTab = "Perfil", onSelect, onClose }) {
-  const [shouldRender, setShouldRender] = useState(open);
-  const [isClosing, setIsClosing] = useState(false);
-
-  useEffect(() => {
-    let timeoutId;
-
-    if (open) {
-      setShouldRender(true);
-      setIsClosing(false);
-    } else if (shouldRender) {
-      setIsClosing(true);
-      timeoutId = setTimeout(() => {
-        setShouldRender(false);
-        setIsClosing(false);
-      }, 220);
-    }
-
-    return () => clearTimeout(timeoutId);
-  }, [open, shouldRender]);
-
-  if (!shouldRender) return null;
-
-  return (
-    <div className="fixed inset-0 z-[140] md:hidden">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" onClick={onClose} />
-
-      <div
-        className={`absolute left-0 top-0 h-full w-[86%] max-w-sm overflow-y-auto border-r border-[#1eff7a]/30 bg-[rgba(3,16,9,0.92)] p-5 shadow-[0_0_45px_rgba(21,216,99,0.16)] backdrop-blur-xl ${
-          isClosing ? "animate-[slideOutRight_220ms_ease-in]" : "animate-[slideInRight_220ms_ease-out]"
-        }`}
-      >
-        <div className="mb-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <img
-              src="/gankergames-header-logo.png"
-              alt="Logo de Ganker Games"
-              className="h-12 w-auto max-w-[180px] object-contain drop-shadow-[0_0_12px_rgba(30,255,122,.40)]"
-            />
-
-            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#67ff9a]">
-              Perfil
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-2xl border border-[#1eff7a]/35 bg-[#07140f]/86 px-4 py-3 text-sm font-black text-white shadow-[0_0_18px_rgba(21,216,99,0.10)] transition hover:border-[#67ff9a] hover:text-[#67ff9a]"
-            aria-label="Cerrar menú"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div className="grid gap-3">
-          {items.map((item) => {
-            const Icon = item.icon;
-            const active = activeTab === item.key;
-
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => {
-                  onSelect(item.key);
-                  onClose();
-                  if (typeof window !== "undefined") {
-                    window.setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 60);
-                  }
-                }}
-                className={`flex items-center justify-between rounded-2xl px-4 py-4 text-left text-base font-black transition ${
-                  active
-                    ? "border border-[#1eff7a] bg-[#1eff7a] text-black shadow-[0_0_22px_rgba(21,216,99,0.22)]"
-                    : "border border-[#1eff7a]/20 bg-[#07140f]/88 text-white hover:border-[#67ff9a] hover:text-[#67ff9a]"
-                }`}
-              >
-                <span className="flex items-center gap-3">
-                  <Icon size={20} />
-                  {item.name}
-                </span>
-
-                <ChevronRight size={18} />
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
+function PublicProfileTabsDrawer({open,items,activeTab="Perfil",onSelect,onClose,season}){
+  return <GkgTileDrawer open={open} onClose={onClose} title="Perfil público" season={season} mobileOnly>
+    {items.map(item=><GkgNavigationTile key={item.key} label={item.name} icon={item.icon} active={activeTab===item.key} onClick={()=>{
+      onSelect(item.key);onClose();window.setTimeout(()=>window.scrollTo({top:0,behavior:"smooth"}),60);
+    }}/>)}
+  </GkgTileDrawer>;
 }
 
 export default function PublicProfilePage() {
@@ -723,24 +627,11 @@ export default function PublicProfilePage() {
   const statusConfig = getPresenceConfig(profile.presence_status || "offline");
   const showCountry = profile.show_country !== false && profile.country;
   const showBirthday = profile.show_birthday !== false && profile.birthday;
-  const vipUntilDate = profile.vip_until ? new Date(profile.vip_until) : null;
-  const vipGraceDate = profile.vip_grace_until ? new Date(profile.vip_grace_until) : null;
-  const vipUntilMs = vipUntilDate && !Number.isNaN(vipUntilDate.getTime()) ? vipUntilDate.getTime() : null;
-  const vipGraceMs = vipGraceDate && !Number.isNaN(vipGraceDate.getTime()) ? vipGraceDate.getTime() : null;
-  const publicIsVip = Boolean(
-    profile.is_vip &&
-    (vipUntilMs === null || vipUntilMs >= Date.now() || (vipGraceMs !== null && vipGraceMs >= Date.now()))
-  );
-  const vipMonths = publicIsVip
-    ? Math.max(1, Number(profile.vip_streak_months || profile.vip_cycle_months || 1))
-    : 0;
-  const vipBadgeLabel = getVipBadgeLabelFromMonths(vipMonths);
   const publicIsCreator = isCreatorAccount(profile.account_role);
   const currentUserCanAccessCreator = isCreatorAccount(currentUserProfile?.account_role);
   const publicMenuItems = [
-    { name: "Perfil", key: "Perfil", icon: User },
+    { name: "Perfil", key: "Perfil", icon: GkgProfileIcon },
     { name: "Comunidad", key: "Comunidad", icon: UsersRound },
-    { name: "VIP", key: "VIP", icon: Crown },
     { name: "Premios", key: "Premios", icon: Trophy },
     { name: "Sorteos", key: "Sorteos", icon: Gift },
     { name: "Configuración", key: "Configuración", icon: Settings },
@@ -839,21 +730,6 @@ export default function PublicProfilePage() {
               <Globe2 size={16} />
             </button>
 
-            <button
-              type="button"
-              onClick={handleGoBackToPrivateProfile}
-              aria-label={currentUser?.id ? "Regresar a mi perfil" : "Ir al inicio de sesión"}
-              title={currentUser?.id ? "Regresar a mi perfil" : "Ir al inicio de sesión"}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#1eff7a]/40 bg-[#021509] text-[#63ff9b] shadow-[0_0_20px_rgba(30,255,122,.14)] transition hover:border-[#63ff9b] hover:bg-[#063115] sm:h-12 sm:w-12"
-            >
-              <img
-                src="/gankergames-profile-icon.png"
-                alt=""
-                aria-hidden="true"
-                className="h-8 w-8 object-contain"
-              />
-            </button>
-
             {currentUser?.id && <GkgMessagesButton />}
 
             {currentUser?.id && (
@@ -870,13 +746,19 @@ export default function PublicProfilePage() {
               type="button"
               onClick={handleHeaderSessionAction}
               aria-label={currentUser?.id ? "Cerrar sesión" : "Iniciar sesión"}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-red-500/40 bg-red-500/10 text-sm font-black text-red-300 shadow-[0_0_18px_rgba(239,68,68,.10)] transition hover:bg-red-500/20 sm:h-12 sm:w-auto sm:gap-2 sm:px-4"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#1eff7a]/40 bg-[#021509] text-sm font-black text-[#63ff9b] transition hover:bg-white/10 sm:h-12 sm:w-auto sm:gap-2 sm:px-4"
               title={currentUser?.id ? "Cerrar sesión" : "Iniciar sesión"}
             >
-              <LogOut size={18} />
+              <GkgSessionIcon season={season} enter={!currentUser?.id}/>
               <span className="hidden sm:inline">
                 {currentUser?.id ? "Cerrar sesión" : "Iniciar sesión"}
               </span>
+            </button>
+            <button type="button" onClick={handleGoBackToPrivateProfile}
+              aria-label={currentUser?.id ? "Regresar a mi perfil" : "Ir al inicio de sesión"}
+              title={currentUser?.id ? "Regresar a mi perfil" : "Ir al inicio de sesión"}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#1eff7a]/40 bg-[#021509] text-[#63ff9b] shadow-[0_0_20px_rgba(30,255,122,.14)] transition hover:border-[#63ff9b] hover:bg-[#063115] sm:h-12 sm:w-12">
+              <GkgProfileIcon size={27}/>
             </button>
           </div>
         </div>
@@ -899,6 +781,7 @@ export default function PublicProfilePage() {
       </button>
 
       <PublicProfileTabsDrawer
+        season={season}
         open={publicMenuOpen}
         items={publicMenuItems}
         activeTab="Perfil"
@@ -940,7 +823,7 @@ export default function PublicProfilePage() {
           <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm font-black">
             {showCountry && <span className="inline-flex items-center gap-1"><MapPin size={15} />País: {profile.country}</span>}
             <span className="inline-flex items-center gap-2">
-              <span className="inline-flex items-center gap-1"><Clock size={15} />Estado: {statusConfig.label}</span>
+              <span className="inline-flex items-center gap-1" data-gkg-status={profile.presence_status}><Clock size={15} />Estado: {statusConfig.label}</span>
               {viewedId && viewedId !== viewerId && (
                 <button type="button" onClick={togglePublicFollow}
                   aria-pressed={followReady ? isFollowing : undefined}
@@ -958,7 +841,6 @@ export default function PublicProfilePage() {
             {showBirthday && <span className="inline-flex items-center gap-1"><CalendarDays size={15} />Edad: {formatAgeFromBirthday(profile.birthday)}</span>}
           </div>
           {followError && <p role="status" className="mt-2 text-xs font-bold text-red-200">{followError}</p>}
-          {publicIsVip && <span className="mt-2 inline-block rounded-lg border border-cyan-300/45 px-2 py-1 text-xs font-bold text-cyan-200">{vipBadgeLabel}</span>}
           <div className="mx-auto mt-4 grid max-w-lg grid-cols-2 gap-2" role="group" aria-label="Secciones del perfil">
             {[["wall", "Muro"], ["interests", "Intereses del jugador"]].map(([key, label]) => (
               <button key={key} type="button" aria-pressed={mobileSection === key} onClick={() => setMobileSection(key)}

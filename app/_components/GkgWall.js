@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Clock, Eye, EyeOff, ImagePlus, Share2, ThumbsUp, ThumbsDown, X } from "lucide-react";
+import { Clock, Eye, EyeOff, ImagePlus, Share2, ThumbsUp, ThumbsDown } from "lucide-react";
+import { GkgCloseIcon } from "./GkgIcons";
 
 const durations = [[1, "1 hora"], [6, "6 horas"], [24, "1 día"], [48, "2 días"]];
 const mimes = ["image/jpeg", "image/png", "image/webp"];
@@ -320,7 +321,7 @@ export default function GkgWall({ mode = "wall", authorId, quiet = false, season
       <div className="mx-auto max-w-3xl">
         {mode === "wall" && <>
         {!embedded && <Link href="/perfil" className="text-sm font-bold text-[var(--gkg-wall-accent)] hover:underline">← Volver a mi perfil</Link>}
-        <h1 className="mt-3 text-center text-3xl font-black sm:text-4xl">Muro Ganker Games</h1>
+        <h1 className="mt-3 text-center text-3xl font-black sm:text-4xl">Muro</h1>
         <p className="mx-auto mt-2 max-w-md text-center text-sm text-white/75">Comparte con la comunidad. Cada publicación desaparece del muro al vencer.</p>
         </>}
         {user === undefined ? (!profileMode && <p className="mt-5" role="status">Cargando…</p>) : !user ? (
@@ -342,7 +343,7 @@ export default function GkgWall({ mode = "wall", authorId, quiet = false, season
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-lg font-black">Nueva publicación</h2>
                     <button type="button" aria-label="Cerrar editor" disabled={sending} style={control}
-                      className="rounded-lg border p-2" onClick={closeEditor}><X size={16} /></button>
+                      className="rounded-lg border p-2" onClick={closeEditor}><GkgCloseIcon size={23} /></button>
                   </div>
                   <fieldset disabled={sending} className="space-y-3">
                     <label className="block text-sm font-bold">Título
@@ -407,7 +408,7 @@ export default function GkgWall({ mode = "wall", authorId, quiet = false, season
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <h2 className="font-black">Duración</h2>
                   <button type="button" aria-label="Cerrar duración" style={control} className="rounded-lg border p-2"
-                    onClick={() => durationPicker.current?.close()}><X size={14} /></button>
+                    onClick={() => durationPicker.current?.close()}><GkgCloseIcon size={21} /></button>
                 </div>
                 <div className="grid gap-2">
                   {durations.map(([value, label]) => (
@@ -418,7 +419,7 @@ export default function GkgWall({ mode = "wall", authorId, quiet = false, season
                 </div>
               </dialog>
             </>}
-            {composerOnly ? <Link href="/muro" className="mt-3 inline-block text-sm font-bold underline">Ver Muro GKG</Link> :
+            {composerOnly ? <Link href="/muro" className="mt-3 inline-block text-sm font-bold underline">Ver muro</Link> :
             <section className={playerOnly ? "space-y-3" : "mt-6 space-y-3"} aria-label="Publicaciones recientes">
               {mode === "wall" && !sharedPost && <div role="group" aria-label="Orden de publicaciones" className="flex flex-wrap justify-center gap-2">
                 {[["trending", "Tendencias"], ["recent", "Recientes"]].map(([id, label]) => (

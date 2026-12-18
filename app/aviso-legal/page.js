@@ -25,7 +25,7 @@ export default function LegalNoticePage() {
       <LegalSection title="2. Objeto del sitio">
         <p>
           Ganker Games difunde información, noticias y contenido relacionado con videojuegos, además de ofrecer perfiles
-          de comunidad, dinámicas, sorteos, premios, beneficios VIP y referencias de tienda.
+          de comunidad, dinámicas, sorteos, premios, cupones y referencias de tienda.
         </p>
       </LegalSection>
 

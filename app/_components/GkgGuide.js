@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { usePathname } from "next/navigation";
+import { GkgCloseIcon } from "./GkgIcons";
 
 const topics = [
   { label: "Crear una publicación", href: "/muro#publicar", words: "publicar publica publico publicacion post escribir compartir spoiler", answer: "En el muro, toca «Escribe una publicación…» para abrir el editor." },
@@ -11,7 +12,6 @@ const topics = [
   { label: "Buscar jugadores", href: "/perfil?tab=Comunidad", words: "comunidad jugador jugadores seguir seguidores amigos personas", answer: "En Comunidad puedes encontrar jugadores y abrir sus perfiles públicos." },
   { label: "Ver sorteos", href: "/perfil?tab=Sorteos", words: "sorteo sorteos participar participacion boleto boletos", answer: "En Sorteos puedes consultar los disponibles y cómo participar." },
   { label: "Ver mis premios", href: "/perfil?tab=Premios", words: "premio premios reclamar recompensa recompensas", answer: "En Premios puedes revisar lo que has ganado." },
-  { label: "Abrir VIP", href: "/perfil?tab=VIP", words: "vip beneficios membresia suscripcion", answer: "En VIP puedes consultar la membresía y sus beneficios." },
   { label: "Ver noticias", href: "/noticias", words: "noticia noticias novedades actualizacion actualizaciones", answer: "En Noticias puedes consultar las novedades de Fortnite." },
   { label: "Abrir mi perfil", href: "/perfil", words: "perfil cuenta avatar editar", answer: "En tu perfil puedes revisar tu actividad y personalizar tu cuenta." },
   { label: "Abrir configuración", href: "/perfil?tab=Configuraci%C3%B3n", words: "configuracion privacidad ajustes contraseña contrasena", answer: "En Configuración puedes revisar los ajustes de tu cuenta." },
@@ -181,6 +181,11 @@ function clampPosition(x, y, width, height) {
 
 export default function GkgGuide() {
   const pathname = usePathname();
+  if(pathname==="/ganker-island"||pathname?.startsWith("/ganker-island/"))return null;
+  return <ActiveGkgGuide pathname={pathname}/>;
+}
+
+function ActiveGkgGuide({pathname}) {
   const [section, setSection] = useState("");
   const [dailyDone, setDailyDone] = useState(false);
   const [hint, setHint] = useState("");
@@ -620,6 +625,7 @@ export default function GkgGuide() {
         .ganki-guide { --ganki-panel:#102218; --ganki-edge:#3d986b; --ganki-accent:#a7f3d0; --ganki-fill:#6ee7b7; --ganki-ink:#102218; }
         html[data-gkg-season="november"] .ganki-guide { --ganki-panel:#291810; --ganki-edge:#b36c45; --ganki-accent:#ffd0ad; --ganki-fill:#ffac73; --ganki-ink:#291810; }
         html[data-gkg-season="christmas"] .ganki-guide { --ganki-panel:#101e35; --ganki-edge:#688fbd; --ganki-accent:#d3e6ff; --ganki-fill:#a7d0ff; --ganki-ink:#101e35; }
+        html[data-gkg-season="newyear"] .ganki-guide { --ganki-panel:#211707; --ganki-edge:#b58a39; --ganki-accent:#ffe39b; --ganki-fill:#f0c34f; --ganki-ink:#211707; }
         .ganki-guide .ganki-surface { background:var(--ganki-panel); border-color:var(--ganki-edge); }
         .ganki-guide .ganki-text { color:var(--ganki-accent); }
         .ganki-guide .ganki-send { background:var(--ganki-fill); color:var(--ganki-ink); }
@@ -639,7 +645,7 @@ export default function GkgGuide() {
         <span aria-hidden="true" className="ganki-surface absolute -top-4 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full border" />
         <div style={{ left: thoughtLeft, width: thoughtWidth }} className="ganki-thought ganki-surface ganki-text pointer-events-auto absolute bottom-[76px] rounded-[1.25rem] border text-[11px] leading-tight shadow-xl">
           <button type="button" onClick={toggle} className="block w-full px-5 py-2 text-center font-semibold">{hint}</button>
-          <button type="button" aria-label="Dejar de mostrar pensamientos en esta página" className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full hover:bg-white/10" onClick={() => { muteThoughts.current = true; setHint(""); }}>×</button>
+          <button type="button" aria-label="Dejar de mostrar pensamientos en esta página" className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full hover:bg-white/10" onClick={() => { muteThoughts.current = true; setHint(""); }}><GkgCloseIcon size={17}/></button>
         </div>
         </>
       )}
@@ -650,7 +656,7 @@ export default function GkgGuide() {
           className="ganki-dialog pointer-events-auto absolute max-h-[min(28rem,calc(100dvh-6rem))] w-[min(23rem,calc(100vw-1.5rem))] overflow-auto rounded-2xl border ganki-surface p-4 shadow-2xl">
           <header className="flex items-center justify-between gap-2">
             <h2 id="gkg-guide-title" className="font-black ganki-text">Ganki · Guía GKG</h2>
-            <button type="button" aria-label="Cerrar guía" onClick={() => close(true)} className="rounded-lg px-3 py-1 text-xl hover:bg-white/10">×</button>
+            <button type="button" aria-label="Cerrar guía" onClick={() => close(true)} className="rounded-lg p-1 hover:bg-white/10"><GkgCloseIcon size={28}/></button>
           </header>
           <p className="mt-1 text-sm text-white/80">Prueba con «Llévame a sorteos», «Ayúdame a armar mi carrito» o «Cuéntame el chisme del muro».</p>
           <form className="mt-3 flex gap-2" onSubmit={(event) => {

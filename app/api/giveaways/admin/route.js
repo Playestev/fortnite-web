@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { shopActor, ShopProblem } from "../../../_lib/gkgCouponServer";
 
 const GKG_TIME_ZONE = process.env.GKG_TIME_ZONE || "America/Ciudad_Juarez";
 
@@ -242,6 +243,7 @@ async function getMonthWinners(supabase, monthKey) {
     .from("giveaway_winners")
     .select("*")
     .eq("month_key", monthKey)
+    .in("prize_type",["monthly","frequent"])
     .order("selected_at", { ascending: true });
 
   if (error) {
@@ -339,7 +341,9 @@ export async function GET(request) {
 export async function POST(request) {
   try {
     const supabase = getAdminSupabase();
-    await requireManager(request, supabase);
+    // These operations now influence coupon awards. A visible UI role alone
+    // is not enough to mutate invites, participants or raffle settlements.
+    await shopActor(request,supabase,true);
 
     const body = await request.json();
     const action = body.action;
@@ -462,6 +466,7 @@ export async function POST(request) {
 
     return jsonError("Acción no válida.", 400);
   } catch (error) {
+    if(error instanceof ShopProblem)return jsonError("Tu cuenta no está autorizada para administrar estos sorteos.",error.status);
     return jsonError(error.message || "Error interno.", 500);
   }
 }

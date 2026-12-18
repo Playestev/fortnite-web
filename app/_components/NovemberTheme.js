@@ -1,26 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { gkgSeasonAt } from "./gkgSeason.mjs";
 
 const themeKey = "gkg-shop-theme";
 const themeEvent = "gkg-shop-theme-change";
-
-const localMonth = new Intl.DateTimeFormat("en-US", {
-  month: "numeric",
-  timeZone: "America/Ciudad_Juarez",
-});
-
-function getAvailableSeason(now = new Date()) {
-  const month = Number(localMonth.format(now));
-  return month === 11 ? "november" : month === 12 ? "christmas" : "default";
-}
 
 function normalizeSeason(value, available) {
   return value === "default" ? "default" : available;
 }
 
 export function useSeasonTheme() {
-  const [selection, setSelection] = useState({ season: "november", available: "november" });
+  const [selection, setSelection] = useState({ season: "default", available: "default" });
   useEffect(() => {
     let preference;
     const sync = (event) => {
@@ -30,7 +21,7 @@ export function useSeasonTheme() {
         if (event?.type === "storage" && event.key && event.key !== themeKey) return;
         try { preference = window.localStorage.getItem(themeKey); } catch {}
       }
-      const available = getAvailableSeason();
+      const available = gkgSeasonAt();
       const season = normalizeSeason(preference, available);
       setSelection((previous) =>
         previous.season === season && previous.available === available ? previous : { season, available }
@@ -49,7 +40,7 @@ export function useSeasonTheme() {
     };
   }, []);
   return [selection.season, (value) => {
-    const available = getAvailableSeason();
+    const available = gkgSeasonAt();
     const next = normalizeSeason(value, available);
     setSelection({ season: next, available });
     try { window.localStorage.setItem(themeKey, next); } catch {}
@@ -63,8 +54,36 @@ export function NovemberThemeSync() {
     document.documentElement.dataset.gkgSeason = season === "default" ? "classic" : season;
     return () => { delete document.documentElement.dataset.gkgSeason; };
   }, [season]);
-  if (season !== "christmas") return null;
-  return <div className="gkg-christmas-snow" aria-hidden="true">
+  return <>
+    <style>{`
+      :root { --gkg-session-ink:#16834e; }
+      html[data-gkg-season="christmas"] { --gkg-session-ink:#b82949; }
+      html[data-gkg-season="november"] { --gkg-session-ink:#b2532b; }
+      html[data-gkg-season="newyear"] { --gkg-session-ink:#9a6617; --gkg-gold:#ffdd7a; --gkg-gold-dark:#1e1607; --gkg-gold-edge:#9a7535; }
+      img[src="/gkg-close-icon.png"] { content:url("/gkg-icons/cerrar.svg"); }
+      img[src="/gankergames-profile-icon.png"] { content:url("/gkg-icons/perfil.svg"); }
+      html[data-gkg-season="christmas"] [data-gkg-avatar-status="online"] { border-color:#4fff8b !important; box-shadow:0 0 0 1px #4fff8b,0 0 19px #27ff72a3 !important; }
+      html[data-gkg-season="christmas"] [data-gkg-avatar-status="online"] [data-presence-ring] { outline:2px solid #4fff8b; outline-offset:2px; }
+      html[data-gkg-season="christmas"] [data-gkg-status="online"] { border-color:#4fff8b !important; color:#b4ffc5 !important; }
+      html[data-gkg-season="christmas"] [data-gkg-status="online"] .gkg-presence-dot { background:#4fff8b !important; }
+      html[data-gkg-season="newyear"] body { background:#161105; }
+      html[data-gkg-season="newyear"] :is(main[data-gkg-theme],main[data-shop-theme]) { background:radial-gradient(ellipse at 52% 0,#5b4215,transparent 43%),linear-gradient(#1c160a,#100d08 60%,#080706); color:#fff7e0; }
+      html[data-gkg-season="newyear"] img:is([src*="gankergames-header-logo"],[src*="gankergames-logo"],[src*="ganker-logo"],[src*="ganki-logo"]) { filter:sepia(1) saturate(2.7) hue-rotate(2deg) brightness(1.35) drop-shadow(0 0 7px #eeb74174); }
+      html[data-gkg-season="newyear"] :is([class*="text-[#63ff9b]"],[class*="text-[#67ff9a]"],[class*="text-[#1eff7a]"],[class*="text-[#7dffae]"],[class*="text-[#aaf7c4]"]) { color:var(--gkg-gold); }
+      html[data-gkg-season="newyear"] :is([class*="border-[#1eff7a]"],[class*="border-[#63ff9b]"],[class*="border-[#8cff9f]"],[class*="border-[#24643f]"],[class*="border-[#255239]"],[class*="border-[#1d4a2d]"]) { border-color:var(--gkg-gold-edge); }
+      html[data-gkg-season="newyear"] :is([class*="bg-[#07140f]"],[class*="bg-[#021509]"],[class*="bg-[#020804]"],[class*="bg-[#0b1f15]"],[class*="bg-[#040804]"],[class*="bg-[#081b11]"],[class*="bg-[rgba(3,16,9,"],[class*="bg-[rgba(4,18,13,"]) { background-color:var(--gkg-gold-dark); }
+      html[data-gkg-season="newyear"] :is([class~="bg-[#15d863]"],[class~="bg-[#1eff7a]"],[class~="bg-[#63ff9b]"]) { background-color:#f1c459; color:#1d1306; }
+      html[data-gkg-season="newyear"] :is([class*="#06240f_0%"],[class*="135deg,#16e83d"],[class*="135deg,#0d2418"],[class*="rgba(0,255,102,0.10)"]):not(main) { background-image:linear-gradient(135deg,#584419,#1b1307); }
+      html[data-gkg-season="newyear"] :is([class*="shadow-"][class*="rgba(21,255,98"],[class*="shadow-"][class*="rgba(30,255,122"]) { box-shadow:0 6px 24px #9d6e2a50; }
+      html[data-gkg-season="newyear"] .gkg-season-picker { color:var(--gkg-gold); border-color:var(--gkg-gold-edge); background:#281c08; }
+      .gkg-gold-stars { position:fixed; inset:0; z-index:39; overflow:hidden; pointer-events:none; }
+      .gkg-gold-stars > i { position:absolute; top:-8%; animation:gkgGoldFall var(--fall) linear infinite; animation-delay:var(--delay); }
+      .gkg-gold-stars svg { display:block; color:#ffe69a; filter:drop-shadow(0 0 4px #ffc64b); animation:gkgGoldTwinkle var(--twinkle) ease-in-out infinite alternate; animation-delay:var(--delay); }
+      @keyframes gkgGoldFall { to { transform:translate3d(var(--drift),116dvh,0) rotate(106deg); } }
+      @keyframes gkgGoldTwinkle { from { opacity:.18; scale:.6; } to { opacity:.86; scale:1.17; } }
+      @media(prefers-reduced-motion:reduce) { .gkg-gold-stars > i { top:var(--resting); } .gkg-gold-stars > i,.gkg-gold-stars svg { animation:none; opacity:.45; } }
+    `}</style>
+    {season === "christmas" && <div className="gkg-christmas-snow" aria-hidden="true">
     {Array.from({ length: 28 }, (_, index) => (
       <span key={index} style={{
         left: `${(index * 37 + 3) % 100}%`,
@@ -74,7 +93,11 @@ export function NovemberThemeSync() {
         "--snow-drift": index % 2 ? "50px" : "-42px",
       }}>❄</span>
     ))}
-  </div>;
+    </div>}
+    {season==="newyear"&&<div className="gkg-gold-stars" aria-hidden="true">{Array.from({length:25},(_,i)=><i key={i} style={{left:`${(i*31+7)%100}%`,"--fall":`${11+i%10}s`,"--delay":`-${i*1.71}s`,"--twinkle":`${1.25+i%5*.23}s`,"--drift":i%2?"50px":"-38px","--resting":`${(i*19+8)%97}%`}}>
+      <svg viewBox="0 0 24 24" width={7+i*7%15} height={7+i*7%15} aria-hidden="true"><path fill="currentColor" d="M12 0l2.5 9.5L24 12l-9.5 2.5L12 24l-2.5-9.5L0 12l9.5-2.5z"/><path fill="#fffbe4" d="M12 6l1.4 4.6L18 12l-4.6 1.4L12 18l-1.4-4.6L6 12l4.6-1.4z"/></svg>
+    </i>)}</div>}
+  </>;
 }
 
 export function useNovemberTheme() {
@@ -86,17 +109,18 @@ export function NovemberSwitch({ active, onToggle, english = false }) {
   if (available === "default") return null;
   const enabled = active === available;
   const christmas = available === "christmas";
+  const newyear = available === "newyear";
   return (
     <div className="relative z-10 flex justify-center px-3 py-3">
       <button type="button" role="switch" aria-checked={enabled}
         onClick={() => onToggle(enabled ? "default" : available)}
         className="gkg-season-picker cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
-        <span aria-hidden="true">{christmas ? "❄️" : "🍂"}</span>
-        <span>{christmas
+        <span aria-hidden="true">{newyear?"✦":christmas ? "❄️" : "🍂"}</span>
+        <span>{newyear?(english?"New Year theme":"Tema de Año Nuevo"):christmas
           ? (english ? "Christmas theme" : "Tema de Navidad")
           : (english ? "November theme" : "Tema de noviembre")}</span>
         <span aria-hidden="true" className="inline-flex h-4 w-8 items-center rounded-full p-0.5"
-          style={{ justifyContent: enabled ? "flex-end" : "flex-start", background: enabled ? (christmas ? "#bd2644" : "#ed853c") : "#42564b" }}>
+          style={{ justifyContent: enabled ? "flex-end" : "flex-start", background: enabled ? (newyear?"#bd8921":christmas ? "#bd2644" : "#ed853c") : "#42564b" }}>
           <span className="h-3 w-3 rounded-full bg-white" />
         </span>
       </button>

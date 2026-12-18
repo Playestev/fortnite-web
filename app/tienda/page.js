@@ -2,17 +2,23 @@
 
 import Link from "next/link";
 import { createBrowserClient } from "@supabase/ssr";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toPng } from "html-to-image";
 import { NovemberSwitch, useSeasonTheme } from "../_components/NovemberTheme";
+import GkgTileDrawer, { GkgIslandMenuLink, GkgNavigationTile } from "../_components/GkgTileDrawer";
+import { GkgCloseIcon, GkgProfileIcon } from "../_components/GkgIcons";
+import { ShopReferences, shopError, shopHttp } from "../_components/GkgShopPrograms";
+import couponStyles from "../_components/GkgShopPrograms.module.css";
+import { couponCode, couponOrderLink, moneyVB, VB_RATE } from "../_lib/gkgCouponRules.mjs";
+import { canShowShopSnapshot,requestShopJson,shopCycle } from "../_lib/gkgShopFast.mjs";
+import { ShoppingBag, ShoppingCart, Heart, SlidersHorizontal, ArrowDownWideNarrow, BookOpen, Star } from "lucide-react";
 
 const LANG_STORAGE_KEY = "gkg-lang";
 const CART_STORAGE_KEY = "gkg-cart";
 const SHOP_SNAPSHOT_KEY = "gkg-shop-snapshot-v4";
 const SHOP_RECENT_GONE_KEY = "gkg-shop-recent-gone-v4";
-const VB_TO_LOCAL_RATE = 0.10;
-const ENABLE_FEATURED_VBUCKS_BUTTON = false;
+const VB_TO_LOCAL_RATE = VB_RATE;
 const AUTO_ROTATE_MS = 10000;
 const PRODUCT_IMAGE_LOAD_TIMEOUT_MS = 12000;
 const PRODUCT_IMAGE_MAX_FAILURES = 4;
@@ -54,7 +60,6 @@ const LABELS = {
     changingLanguage: "Cambiando idioma",
     loadingLanguage: "Cargando...",
     navShop: "Tienda",
-    navVbucks: "paVos",
     navNews: "Noticias",
     navSTW: "STW",
     login: "Iniciar sesión",
@@ -140,7 +145,6 @@ const LABELS = {
     changingLanguage: "Changing language",
     loadingLanguage: "Loading...",
     navShop: "Shop",
-    navVbucks: "V-Bucks",
     navNews: "News",
     navSTW: "STW",
     login: "Log in",
@@ -307,6 +311,24 @@ function getCountdownToNextShopUpdate() {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
+function ShopRotationCountdown({onRotate,onMinute}) {
+  const [value,setValue]=useState("--:--:--");
+  useEffect(()=>{
+    let day=shopCycle(Date.now()),minute=-1;
+    const tick=()=>{
+      const now=Date.now(),next=shopCycle(now),nextMinute=Math.floor(now/60000);
+      if(next!==day){day=next;onRotate();}
+      if(nextMinute!==minute){minute=nextMinute;onMinute(nextMinute);}
+      setValue(getCountdownToNextShopUpdate());
+    };
+    tick();
+    const timer=window.setInterval(tick,1000);
+    window.addEventListener("focus",tick);
+    return ()=>{clearInterval(timer);window.removeEventListener("focus",tick);};
+  },[onRotate,onMinute]);
+  return <span>{value}</span>;
+}
+
 function getTimeUntilDate(dateString, language) {
   if (!dateString) return language === "en" ? "No date" : "Sin fecha";
   const diff = new Date(dateString).getTime() - Date.now();
@@ -321,9 +343,9 @@ function getTimeUntilDate(dateString, language) {
   return `${minutes}m`;
 }
 
-function getCompactTimeUntilDate(dateString, language) {
+function getCompactTimeUntilDate(dateString, language, at=Date.now()) {
   if (!dateString) return language === "en" ? "NO DATE" : "SIN FECHA";
-  const diff = new Date(dateString).getTime() - Date.now();
+  const diff = new Date(dateString).getTime() - at;
   if (!Number.isFinite(diff)) return language === "en" ? "NO DATE" : "SIN FECHA";
   if (diff <= 0) return language === "en" ? "LEFT" : "YA SALIÓ";
 
@@ -1046,6 +1068,85 @@ function getRawShopItems(payload) {
             : [];
 }
 
+function applyShopHistory(rawItems,newnessPayload) {
+  const newnessItems = getRawShopItems(newnessPayload);
+  const newnessById = new Map(
+    newnessItems
+      .map((item) => [String(item?.id || item?.offerId || ""), item])
+      .filter(([id]) => id)
+  );
+
+  const getOfferId = (item) => String(item?.offerId || item?.id || "");
+  const canVerifyOffers = newnessPayload.hasOfferIndex === true &&
+    rawItems.some((item) => newnessById.has(getOfferId(item)));
+  return rawItems.filter((item) => {
+    if (!canVerifyOffers || getDisplaySection(item).trim().toLowerCase() !== "shop") return true;
+    return newnessById.has(getOfferId(item));
+  }).map((item) => {
+    const itemId = getOfferId(item);
+    const historyData = newnessById.get(itemId);
+
+    if (!historyData) {
+      return { ...item, isFirstAppearance: false };
+    }
+
+    const useOfferArtwork = historyData.isBundle !== true || historyData.hasBundleArtwork === true;
+    const authoritativeGallery = useOfferArtwork && Array.isArray(historyData.galleryImages)
+      ? historyData.galleryImages.filter(Boolean)
+      : [];
+    const primaryImage = normalizeUrl(
+      useOfferArtwork ? historyData.primaryImage || authoritativeGallery[0] : ""
+    );
+    const currentIncludedItems = Array.isArray(item.includedItems)
+      ? item.includedItems
+      : [];
+    const currentIncludedById = new Map(
+      currentIncludedItems
+        .map((entry) => [String(entry?.id || ""), entry])
+        .filter(([id]) => id)
+    );
+    const authoritativeIncludedItems = Array.isArray(historyData.includedItems)
+      ? historyData.includedItems
+          .filter((entry) => entry?.id)
+          .map((entry) => ({
+            ...(currentIncludedById.get(String(entry.id)) || {}),
+            ...entry,
+          }))
+      : [];
+
+    const preserveBundle = historyData.isBundle === false &&
+      (item.isBundle === true || /^(?:bundle|lote)$/i.test(asText(item.typeEnglish).trim())) &&
+      new Set([...currentIncludedItems, ...authoritativeIncludedItems]
+        .filter((entry) => getRawTypeKey(entry.typeEnglish || entry.typeLocalized, entry) === "outfit")
+        .map((entry) => entry.id || getDisplayName(entry))).size > 1;
+    if (preserveBundle) return { ...item, isBundle: true, isFirstAppearance: historyData.isFirstAppearance === true };
+
+    return {
+      ...item,
+      nameLocalized: historyData.offerName || item.nameLocalized,
+      isBundle:
+        typeof historyData.isBundle === "boolean"
+          ? historyData.isBundle
+          : item.isBundle,
+      isVehicleOffer: historyData.isVehicleOffer ?? item.isVehicleOffer,
+      hasBundleArtwork: historyData.hasBundleArtwork,
+      typeEnglish: historyData.typeEnglish || item.typeEnglish,
+      typeLocalized: historyData.typeLocalized || item.typeLocalized,
+      primaryImage: primaryImage || item.primaryImage,
+      image: primaryImage || item.image,
+      galleryImages:
+        authoritativeGallery.length > 0
+          ? authoritativeGallery
+          : item.galleryImages,
+      includedItems:
+        authoritativeIncludedItems.length > 0
+          ? authoritativeIncludedItems
+          : item.includedItems,
+      isFirstAppearance: historyData.isFirstAppearance === true,
+    };
+  });
+}
+
 function normalizeShopItems(payload) {
   const rawItems = getRawShopItems(payload);
 
@@ -1087,7 +1188,7 @@ function normalizeShopItems(payload) {
   });
 }
 
-function saveShopSnapshot(items) {
+function saveShopSnapshot(items,language,at) {
   try {
     const compact = items.map((item) => ({
       id: item.id,
@@ -1116,7 +1217,7 @@ function saveShopSnapshot(items) {
       isFirstAppearance: item.isFirstAppearance,
       isBundle: item.isBundle,
     }));
-    window.localStorage.setItem(SHOP_SNAPSHOT_KEY, JSON.stringify(compact));
+    window.localStorage.setItem(SHOP_SNAPSHOT_KEY, JSON.stringify({items:compact,language,at}));
   } catch {}
 }
 
@@ -1124,9 +1225,9 @@ function readSnapshot() {
   try {
     const raw = window.localStorage.getItem(SHOP_SNAPSHOT_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? normalizeShopItems({ items: parsed }) : [];
+    return Array.isArray(parsed)?{items:parsed}:Array.isArray(parsed?.items)?parsed:{items:[]};
   } catch {
-    return [];
+    return {items:[]};
   }
 }
 
@@ -1826,7 +1927,7 @@ function FilterModal({ open, sections, labels, selectedSection, onSelect, onClos
             onClick={onClose}
             className="rounded-2xl border border-[#1a4e3a] bg-[#08140f]/85 px-4 py-4 text-sm font-black uppercase text-white"
           >
-            {labels.close}
+            <span className="inline-flex items-center justify-center gap-2"><GkgCloseIcon size={20}/>{labels.close}</span>
           </button>
         </div>
       </div>
@@ -1908,7 +2009,7 @@ function SortModal({ open, labels, sortMode, onSelect, onClose }) {
             onClick={onClose}
             className="rounded-2xl border border-[#1a4e3a] bg-[#08140f]/85 px-4 py-4 text-sm font-black uppercase text-white"
           >
-            {labels.close}
+            <span className="inline-flex items-center justify-center gap-2"><GkgCloseIcon size={20}/>{labels.close}</span>
           </button>
 
           <button
@@ -1927,7 +2028,7 @@ function SortModal({ open, labels, sortMode, onSelect, onClose }) {
   );
 }
 
-function CartDrawer({ open, labels, language, cart, allItems, onClose, onUpdateQty, onRemove, onClear }) {
+function CartDrawer({ open, labels, language, cart, allItems, supabase, signedIn, onClose, onUpdateQty, onRemove, onClear }) {
   const [shouldRender, setShouldRender] = useState(open);
   const [isClosing, setIsClosing] = useState(false);
   const [recipientUsername, setRecipientUsername] = useState("");
@@ -1948,6 +2049,9 @@ function CartDrawer({ open, labels, language, cart, allItems, onClose, onUpdateQ
   const [secondaryUsernameError, setSecondaryUsernameError] = useState("");
   const [principalUsernameShake, setPrincipalUsernameShake] = useState(false);
   const [secondaryUsernameShake, setSecondaryUsernameShake] = useState(false);
+  const [code, setCode] = useState(""), [coupon, setCoupon] = useState(null), [receipt, setReceipt] = useState(null);
+  const [couponBusy, setCouponBusy] = useState(false), [couponIssue, setCouponIssue] = useState("");
+  const couponRequest=useRef(null),submittingCoupon=useRef(false),en=language==="en";
 
   const details = useMemo(
     () =>
@@ -1964,6 +2068,7 @@ function CartDrawer({ open, labels, language, cart, allItems, onClose, onUpdateQ
   const deliveryUnits = useMemo(() => details.flatMap((item) =>
     Array.from({ length: Number(item.qty) || 0 }, (_, index) => ({
       ...item,
+      shopId: item.id,
       id: JSON.stringify([item.id, index]),
       unitNumber: index + 1,
       originalQuantity: item.qty,
@@ -2022,7 +2127,7 @@ function CartDrawer({ open, labels, language, cart, allItems, onClose, onUpdateQ
   if (!shouldRender) return null;
 
   const totalVbucks = details.reduce((sum, item) => sum + Number(item.price || 0) * item.qty, 0);
-  const totalLocal = details.reduce((sum, item) => sum + Number(item.price || 0) * VB_TO_LOCAL_RATE * item.qty, 0);
+  const cartDiscount=moneyVB(totalVbucks,coupon?.amount??0),totalLocal=cartDiscount.remaining*VB_TO_LOCAL_RATE;
   const cleanRecipient = recipientUsername.trim();
   const activeSplitUsers = splitEnabled
     ? splitUsers
@@ -2038,6 +2143,16 @@ function CartDrawer({ open, labels, language, cart, allItems, onClose, onUpdateQ
     ? [...getItemsForIds(primaryItemIds), ...activeSplitUsers.flatMap((user) => getItemsForIds(user.itemIds))]
     : details;
   const deliveryVbucks = deliveryItems.reduce((sum, item) => sum + Number(item.price || 0) * item.qty, 0);
+  const deliveryDiscount=moneyVB(deliveryVbucks,coupon?.amount??0);
+
+  async function previewCoupon(){
+    if(submittingCoupon.current||!code.trim())return;
+    if(!supabase||!signedIn){setCouponIssue("session");return;}
+    submittingCoupon.current=true;setCouponBusy(true);setCouponIssue("");
+    try{const quote=await shopHttp(supabase,"/api/shop-coupons",{action:"preview",code:couponCode(code)});setCoupon(quote);setCode(quote.code);}
+    catch(e){setCoupon(null);setCouponIssue(e.message);}
+    finally{submittingCoupon.current=false;setCouponBusy(false);}
+  }
 
   function getItemsForIds(ids = []) {
     const selectedIds = Array.isArray(ids) ? ids : [];
@@ -2394,7 +2509,8 @@ function CartDrawer({ open, labels, language, cart, allItems, onClose, onUpdateQ
     alert(labels.copied);
   };
 
-  const confirmSendWhatsApp = () => {
+  const confirmSendWhatsApp = async () => {
+    if(submittingCoupon.current||receipt)return;
     if (details.length === 0) {
       alert(labels.emptyCart);
       return;
@@ -2446,6 +2562,19 @@ function CartDrawer({ open, labels, language, cart, allItems, onClose, onUpdateQ
     }
 
     if (!validateDeliveryUnits()) return;
+    if(coupon){
+      const orderItems=(items,recipient)=>items.map(item=>({id:String(item.shopId??item.id),qty:Number(item.qty),recipient}));
+      const items=[...orderItems(primaryItems,cleanRecipient),...activeSplitUsers.flatMap(recipient=>orderItems(getItemsForIds(recipient.itemIds),recipient.name))];
+      const fingerprint=JSON.stringify([coupon.code,deliveryVbucks,items]);
+      if(couponRequest.current?.fingerprint!==fingerprint)couponRequest.current={fingerprint,id:crypto.randomUUID()};
+      submittingCoupon.current=true;setCouponBusy(true);setCouponIssue("");
+      try{
+        const {order}=await shopHttp(supabase,"/api/shop-coupons",{action:"checkout",code:coupon.code,request_id:couponRequest.current.id,subtotal:deliveryVbucks,items});
+        setReceipt(order);setCoupon(null);setCode("");
+      }catch(e){setCouponIssue(e.message);}
+      finally{submittingCoupon.current=false;setCouponBusy(false);}
+      return;
+    }
     const lines = [
       "🛒 Cotización de objetos GKG",
       "",
@@ -2483,6 +2612,7 @@ function CartDrawer({ open, labels, language, cart, allItems, onClose, onUpdateQ
   };
 
   const closeGiftModal = () => {
+    if(submittingCoupon.current)return;
     setGiftModalVisible(false);
     setPrincipalUsernameError("");
     setSecondaryUsernameError("");
@@ -2497,7 +2627,7 @@ function CartDrawer({ open, labels, language, cart, allItems, onClose, onUpdateQ
       return;
     }
 
-    setGiftModalOpen(true);
+    setReceipt(null);setCouponIssue("");setGiftModalOpen(true);
     setGiftModalVisible(false);
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => setGiftModalVisible(true));
@@ -3069,12 +3199,12 @@ function CartDrawer({ open, labels, language, cart, allItems, onClose, onUpdateQ
                 onClick={closeGiftModal}
                 className="shrink-0 rounded-xl border border-[#1a4e3a]/70 bg-[#08140f] px-4 py-2 text-sm font-black text-white"
               >
-                {labels.close}
+                <span className="inline-flex items-center justify-center gap-2"><GkgCloseIcon size={20}/>{labels.close}</span>
               </button>
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 pb-6 [-webkit-overflow-scrolling:touch] [touch-action:pan-y] [&::-webkit-scrollbar]:hidden">
+          <div inert={couponBusy||Boolean(receipt)||undefined} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 pb-6 [-webkit-overflow-scrolling:touch] [touch-action:pan-y] [&::-webkit-scrollbar]:hidden">
             <div className="rounded-2xl bg-[#06110c] p-3 shadow-[0_10px_28px_rgba(0,0,0,0.16)]">
               <label className="block">
                 <span className="mb-2 block text-xs font-black uppercase tracking-wide text-white">
@@ -3179,6 +3309,18 @@ function CartDrawer({ open, labels, language, cart, allItems, onClose, onUpdateQ
 
           <div className="shrink-0 bg-[rgba(4,18,13,0.98)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-18px_30px_rgba(4,18,13,.92)]">
             <div className="grid gap-3">
+              {couponIssue&&<p className="rounded-lg border border-red-300/45 px-3 py-2 text-sm text-red-100" role="alert">{shopError(en,couponIssue)}</p>}
+              {receipt?<div className="grid gap-2 rounded-xl border border-[#63ff9b]/45 bg-[#0b1f15] p-3" role="status">
+                <strong>{en?"Coupon used. Order pending delivery.":"Cupón utilizado. Pedido pendiente de entrega."}</strong>
+                <span className="text-sm">{en?"Total due":"Total a pagar"}: {receipt.remaining} paVos · {formatMoney(receipt.remaining*VB_TO_LOCAL_RATE)}</span>
+                <span className="break-all text-xs">{en?"Order reference":"Folio"}: <code>{receipt.id}</code></span>
+                <a className="rounded-xl bg-[#63ff9b] px-3 py-2 text-center font-black text-[#06110a]" target="_blank" rel="noopener noreferrer" href={couponOrderLink(receipt)}>
+                  {en?"Send the order reference on WhatsApp":"Enviar folio por WhatsApp"}</a>
+              </div>:coupon?<div className="grid gap-2 rounded-xl border border-[#63ff9b]/40 p-3 text-sm">
+                <p>{en?"Coupon discount":"Descuento del cupón"}: <strong>{deliveryDiscount.discount} paVos</strong> · {en?"Total":"Total"}: <strong>{deliveryDiscount.remaining} paVos ({formatMoney(deliveryDiscount.remaining*VB_TO_LOCAL_RATE)})</strong></p>
+                <p className="text-white/75">{en?"Confirming uses the whole coupon. Any unused amount is lost; delivery is arranged through WhatsApp.":"Al confirmar se utiliza todo el cupón. El sobrante no se guarda; la entrega se coordina por WhatsApp."}</p>
+                <button type="button" onClick={confirmSendWhatsApp} disabled={couponBusy} className="rounded-xl bg-[#63ff9b] px-3 py-2 font-black text-[#06110a] disabled:opacity-50">{couponBusy?(en?"Confirming…":"Confirmando…"):(en?"Confirm order and use coupon":"Confirmar pedido y usar cupón")}</button>
+              </div>:<>
               <button
                 type="button"
                 onClick={downloadSummaryImage}
@@ -3212,6 +3354,7 @@ function CartDrawer({ open, labels, language, cart, allItems, onClose, onUpdateQ
                   className="block h-auto w-full"
                 />
               </button>
+              </>}
             </div>
           </div>
         </div>
@@ -3244,11 +3387,7 @@ function CartDrawer({ open, labels, language, cart, allItems, onClose, onUpdateQ
               title={labels.close}
               className="h-12 w-12 overflow-hidden rounded-xl bg-transparent p-0 shadow-none transition duration-200 hover:-translate-y-0.5 hover:brightness-110"
             >
-              <img
-                src="/gkg-close-icon.png"
-                alt={labels.close}
-                className="block h-full w-full object-contain"
-              />
+              <GkgCloseIcon size={40} className="mx-auto"/>
             </button>
           </div>
         </div>
@@ -3314,11 +3453,23 @@ function CartDrawer({ open, labels, language, cart, allItems, onClose, onUpdateQ
 
         </div>
 
-        <div className="shrink-0 border-t border-[#1eff7a]/25 bg-[rgba(3,16,9,0.92)] p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
-          <div className="rounded-2xl border border-[#1eff7a]/30 bg-[#07140f]/86 p-4 shadow-[0_0_22px_rgba(21,216,99,0.08)]">
+        <div className="shrink-0 border-t border-[#1eff7a]/25 bg-[rgba(3,16,9,0.92)] p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:p-4">
+          <div className="min-w-0 rounded-2xl border border-[#1eff7a]/30 bg-[#07140f]/86 p-3 shadow-[0_0_22px_rgba(21,216,99,0.08)] sm:p-4">
+            {details.length>0&&<div className={`${couponStyles.couponEntry} mb-3 grid gap-1.5 rounded-xl border border-[#63ff9b]/25 p-2 text-sm`}>
+              <label className="font-bold" htmlFor="gkg-cart-coupon">{en?"Coupon code":"Código de cupón"}</label>
+              <div className={couponStyles.couponFields}><input id="gkg-cart-coupon" type="text" value={code} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={28}
+                disabled={couponBusy||Boolean(coupon)} onChange={e=>{setCode(e.target.value);setCouponIssue("");}} onKeyDown={e=>{if(e.key==="Enter"&&!coupon){e.preventDefault();void previewCoupon();}}}
+                placeholder="GANA-…" className="rounded-lg border border-white/25 bg-black/30 px-2 py-1 text-base"/>
+                <button type="button" onClick={coupon?()=>{setCoupon(null);setCode("");setCouponIssue("");}:previewCoupon}
+                  disabled={couponBusy||!code.trim()} className="rounded-lg border border-[#63ff9b]/40 bg-[#0b1f15] px-2 py-1 text-xs font-black text-[#aaf7c4] disabled:opacity-50 sm:px-3">
+                  {coupon?(en?"Remove":"Quitar"):(en?"Apply":"Aplicar")}</button></div>
+              {!signedIn&&<Link className="underline" href="/login">{en?"Sign in to use a coupon":"Inicia sesión para usar un cupón"}</Link>}
+              {couponIssue&&<p role="alert" className="text-red-200">{shopError(en,couponIssue)}</p>}
+              {coupon&&<p className="text-[#aaf7c4]" role="status">−{cartDiscount.discount} paVos{cartDiscount.forfeited>0?` · ${cartDiscount.forfeited} ${en?"unused (not saved)":"sobrantes (no se guardan)"}`:""}</p>}
+            </div>}
             <div className="flex items-center justify-between text-sm">
               <span>{labels.totalVbucks}</span>
-              <span className="font-black">{totalVbucks} {labels.vbucks}</span>
+              <span className="font-black">{cartDiscount.remaining} {labels.vbucks}</span>
             </div>
             <div className="mt-2 flex items-center justify-between text-sm">
               <span>{labels.total}</span>
@@ -3497,7 +3648,7 @@ function ItemModal({ item, labels, language, onClose, onAddToCart }) {
             onClick={handleModalClose}
             className="rounded-2xl border border-[#1a4e3a] bg-[#08140f] px-4 py-2.5 text-base font-black text-white sm:text-lg"
           >
-            {labels.close}
+            <span className="inline-flex items-center justify-center gap-2"><GkgCloseIcon size={20}/>{labels.close}</span>
           </button>
         </div>
 
@@ -3717,7 +3868,7 @@ function FavoritesDialog({ open, items, language, onClose, onOpenItem, onRemove 
           </h2>
           <button type="button" autoFocus onClick={() => requestClose()}
             className="rounded-xl border border-white/20 px-3 py-1.5 text-sm font-bold hover:bg-white/10">
-            {en ? "Close" : "Cerrar"}
+            <span className="inline-flex items-center gap-2"><GkgCloseIcon size={20}/>{en ? "Close" : "Cerrar"}</span>
           </button>
         </div>
         <p className="mb-3 text-sm text-slate-300">{en ? "Favorites are cleared when you leave the shop." : "Tus favoritos se borran al salir de la tienda."}</p>
@@ -3751,13 +3902,13 @@ function FavoritesDialog({ open, items, language, onClose, onOpenItem, onRemove 
   );
 }
 
-function ShopCard({ item, labels, language, onOpen, onQuickAdd, groupKey, favorite, onToggleFavorite }) {
+const ShopCard=memo(function ShopCard({ item, labels, language, displayMinute, onOpen, onQuickAdd, groupKey, favorite, onToggleFavorite }) {
   const displayType = getDisplayType(item, labels);
   const bundle = getBundlePresentation(item, language);
   const isNewArrival = Boolean(item._isFreshNew && !item._isLeavingSoon);
   const hasDepartureDate = Boolean(item._latestOutDate);
   const timeRemaining = hasDepartureDate
-    ? getCompactTimeUntilDate(item._latestOutDate, language)
+    ? getCompactTimeUntilDate(item._latestOutDate, language, displayMinute?displayMinute*60000:Date.now())
     : "";
   const hasValidPrice = Number(item.price) > 0;
   const hasAlreadyLeft = timeRemaining === "YA SALIÓ" || timeRemaining === "LEFT";
@@ -3777,7 +3928,7 @@ function ShopCard({ item, labels, language, onOpen, onQuickAdd, groupKey, favori
       : "border border-white/15 shadow-[0_10px_25px_rgba(0,0,0,0.42)]";
 
   return (
-    <article className="h-full min-w-0 w-full">
+    <article className="h-full min-w-0 w-full [content-visibility:auto] [contain-intrinsic-height:auto_200px]">
       <div
         role="button"
         tabIndex={0}
@@ -3919,107 +4070,20 @@ function ShopCard({ item, labels, language, onOpen, onQuickAdd, groupKey, favori
       </div>
     </article>
   );
-}
-function MobileMenuDrawer({ open, labels, cartCount, authHref, authLabel, onClose, onCartOpen }) {
-  const [shouldRender, setShouldRender] = useState(open);
-  const [isClosing, setIsClosing] = useState(false);
-
-  useEffect(() => {
-    let timeoutId;
-
-    if (open) {
-      setShouldRender(true);
-      setIsClosing(false);
-    } else if (shouldRender) {
-      setIsClosing(true);
-      timeoutId = setTimeout(() => {
-        setShouldRender(false);
-        setIsClosing(false);
-      }, 220);
-    }
-
-    return () => clearTimeout(timeoutId);
-  }, [open, shouldRender]);
-
-  if (!shouldRender) return null;
-
-  return (
-    <div className="fixed inset-0 z-[140]">
-      <div className="absolute inset-0 bg-black/62 backdrop-blur-[2px]" onClick={onClose} />
-      <div
-        className={`absolute right-0 top-0 h-full w-[86%] max-w-sm border-l border-[#1eff7a]/30 bg-[rgba(3,16,9,0.84)] p-5 shadow-[0_0_45px_rgba(21,216,99,0.16)] backdrop-blur-xl ${
-          isClosing ? "animate-[slideOutRight_220ms_ease-in]" : "animate-[slideInRight_220ms_ease-out]"
-        }`}
-      >
-        <div className="mb-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <img
-              src="/ganker-logo.png"
-              alt="GKG"
-              className="h-12 w-12 rounded-full border border-[#19ff72]/45 object-cover shadow-[0_0_18px_rgba(25,255,114,0.25)]"
-            />
-            <div>
-              <p className="text-2xl font-black italic leading-none text-white">{labels.brand}</p>
-              <p className="mt-1 text-[10px] font-black uppercase tracking-[0.3em] text-[#67ff9a]">
-                {labels.brandSub}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={labels.close}
-            title={labels.close}
-            className="h-12 w-12 overflow-hidden rounded-xl bg-transparent p-0 shadow-none transition duration-200 hover:-translate-y-0.5 hover:brightness-110"
-          >
-            <img
-              src="/gkg-close-icon.png"
-              alt={labels.close}
-              className="block h-full w-full object-contain"
-            />
-          </button>
-        </div>
-
-        <div className="grid gap-3">
-          <Link
-            href="/"
-            onClick={onClose}
-            className="rounded-2xl bg-[#15d863] px-4 py-4 text-center text-base font-black text-[#06110a] shadow-[0_0_22px_rgba(21,216,99,0.22)]"
-          >
-            {labels.navShop}
-          </Link>
-
-          <Link
-            href="/vbucks"
-            onClick={onClose}
-            className="rounded-2xl border border-cyan-300/45 bg-cyan-300/10 px-4 py-4 text-center text-base font-black text-cyan-100 shadow-[0_0_22px_rgba(34,211,238,0.12)] transition hover:border-cyan-200 hover:bg-cyan-300/15"
-          >
-            {labels.navVbucks}
-          </Link>
-
-          <Link
-            href={authHref}
-            onClick={onClose}
-            className="rounded-2xl border border-cyan-300/45 bg-cyan-300/10 px-4 py-4 text-center text-base font-black text-cyan-100 shadow-[0_0_22px_rgba(34,211,238,0.12)] transition hover:border-cyan-200 hover:bg-cyan-300/15"
-          >
-            {authLabel}
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => {
-              onClose();
-              onCartOpen();
-            }}
-            className="rounded-2xl border border-[#67ff9a] bg-[#0b120d]/88 px-4 py-4 text-center text-base font-black text-[#67ff9a] shadow-[0_0_22px_rgba(21,216,99,0.12)]"
-          >
-            {labels.cart} ({cartCount})
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+});
+function MobileMenuDrawer({open,labels,language,season,cartCount,favoritesCount,authHref,authLabel,onClose,onCartOpen,onFilters,onSort,onFavorites,onTutorial,onReferences}){
+  const en=language==="en",go=fn=>()=>{onClose();fn();};
+  return <GkgTileDrawer open={open} onClose={onClose} title={labels.navShop} season={season} side="right" english={en}>
+    <GkgNavigationTile href="/tienda" label={labels.navShop} icon={ShoppingBag} onClick={onClose} active/>
+    <GkgIslandMenuLink onClose={onClose}/>
+    <GkgNavigationTile label={labels.cart+(cartCount?" ("+cartCount+")":"")} icon={ShoppingCart} onClick={go(onCartOpen)}/>
+    <GkgNavigationTile label={en?"Filters":"Filtros"} icon={SlidersHorizontal} onClick={go(onFilters)}/>
+    <GkgNavigationTile label={en?"Sort":"Ordenar"} icon={ArrowDownWideNarrow} onClick={go(onSort)}/>
+    <GkgNavigationTile label={(en?"Favorites":"Favoritos")+(favoritesCount?" ("+favoritesCount+")":"")} icon={Heart} onClick={go(onFavorites)}/>
+    <GkgNavigationTile label={en?"Shopping guide":"Guía de compra"} icon={BookOpen} onClick={go(onTutorial)}/>
+    <GkgNavigationTile href={authHref} label={authLabel} icon={GkgProfileIcon} onClick={onClose}/>
+    <GkgNavigationTile label={en?"Shop reviews":"Referencias"} icon={Star} onClick={go(onReferences)}/>
+  </GkgTileDrawer>;
 }
 
 function NovemberLeaves() {
@@ -4374,6 +4438,7 @@ export default function Home() {
   const [allItems, setAllItems] = useState([]);
   const [favoriteIds, setFavoriteIds] = useState([]);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
+  const [referencesOpen, setReferencesOpen] = useState(false);
   const [favoritesNow, setFavoritesNow] = useState(0);
   const favoriteIdsSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
   const shopFavorites = useMemo(() => {
@@ -4391,10 +4456,10 @@ export default function Home() {
       window.removeEventListener("focus", tick);
     };
   }, [favoriteIds.length]);
-  function toggleFavorite(id) {
+  const toggleFavorite=useCallback((id)=>{
     setFavoritesNow(Date.now());
     setFavoriteIds((ids) => ids.includes(id) ? ids.filter((saved) => saved !== id) : [...ids, id]);
-  }
+  },[]);
   const [recentlyGone, setRecentlyGone] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -4414,7 +4479,10 @@ export default function Home() {
   }, []);
   const [selectedSection, setSelectedSection] = useState("ALL");
   const [sortMode, setSortMode] = useState("NONE");
-  const [timeLeft, setTimeLeft] = useState("--:--:--");
+  const [catalogueCycle,setCatalogueCycle]=useState(0);
+  const [displayMinute,setDisplayMinute]=useState(0);
+  const refreshCatalogue=useCallback(()=>setCatalogueCycle(day=>day+1),[]);
+  const [showingSaved,setShowingSaved]=useState(false);
   const [cart, setCart] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartPulse, setCartPulse] = useState(false);
@@ -4433,15 +4501,15 @@ export default function Home() {
     } catch {}
   }, []);
 
-  function openShopItem(item) {
+  const openShopItem=useCallback((item)=>{
     const section = item._section || "Shop";
-    const next = { ...sectionViews, [section]: (Number(sectionViews[section]) || 0) + 1 };
-    setSectionViews(next);
-    try {
-      localStorage.setItem("gkg-section-views-v1", JSON.stringify(next));
-    } catch {}
+    setSectionViews(current=>({...current,[section]:(Number(current[section])||0)+1}));
     setModalEntry(item);
-  }
+  },[]);
+  useEffect(()=>{
+    if(!Object.keys(sectionViews).length)return;
+    try{localStorage.setItem("gkg-section-views-v1",JSON.stringify(sectionViews));}catch{}
+  },[sectionViews]);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
   const [sortModalOpen, setSortModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -4493,7 +4561,6 @@ export default function Home() {
 
     const gone = readRecentlyGone();
     setRecentlyGone(gone);
-    setTimeLeft(getCountdownToNextShopUpdate());
   }, []);
 
   useEffect(() => {
@@ -4528,14 +4595,6 @@ export default function Home() {
   }, [cart]);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setTimeLeft(getCountdownToNextShopUpdate());
-    }, 1000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  useEffect(() => {
     if (typeof window === "undefined") return;
 
     const handleScroll = () => {
@@ -4548,172 +4607,79 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    async function loadShop() {
-      try {
-        setLoading(true);
-        setError("");
+    const controller=new AbortController(),signal=controller.signal,prior=readSnapshot();
+    const cached=canShowShopSnapshot(prior,language)?normalizeShopItems({items:prior.items}):[];
+    let base=[],newnessPayload=null,dates=null,saveTimer,recorded=false,at=0;
+    setAllItems(cached);setShowingSaved(Boolean(cached.length));setLoading(!cached.length);setError("");
 
-        // Se consulta en paralelo la metadata oficial: historial, tipo real de
-        // oferta e imagen Product.BR. Esto evita deducir un lote por el número
-        // de artículos o escoger una versión LEGO por el orden del array.
-        const newnessRequest = fetch(`/api/gkg-shop-newness?lang=${language}&schema=offers-v6`).catch(
-          () => null
-        );
-
-        const response = await fetch(`/api/shop?lang=${language}&_=${Date.now()}`, {
-          cache: "no-store",
-          headers: { "Cache-Control": "no-cache" },
-        });
-        const text = await response.text();
-        let payload = text ? JSON.parse(text) : {};
-
-        if (!response.ok) throw new Error(payload.error || "No se pudo cargar la tienda");
-
-        const primaryItems = getRawShopItems(payload);
-        const datesAreIncomplete =
-          primaryItems.length === 0 ||
-          primaryItems.some((item) => !hasValidApiOutDate(item));
-
-        if (datesAreIncomplete) {
-          const sourceResponse = await fetch(
-            `/api/gkg-shop-source?lang=${language}&_=${Date.now()}`,
-            {
-              cache: "no-store",
-              headers: { "Cache-Control": "no-cache" },
-            }
-          );
-
-          if (sourceResponse.ok) {
-            const sourceText = await sourceResponse.text();
-            const sourcePayload = sourceText ? JSON.parse(sourceText) : {};
-            const sourceItems = getRawShopItems(sourcePayload);
-
-            if (
-              sourceItems.length > 0 &&
-              sourceItems.every((item) => hasValidApiOutDate(item))
-            ) {
-              payload = sourcePayload;
-            }
+    function publish(){
+      if(signal.aborted||!base.length)return;
+      let rawItems=dates?base.map(item=>{
+        if(hasValidApiOutDate(item))return item;
+        const replacement=dates.get(String(item.offerId||item.id||item.mainId||""));
+        return replacement?{...item,outDate:replacement}:item;
+      }):base;
+      if(newnessPayload)rawItems=applyShopHistory(rawItems,newnessPayload);
+      const normalized=normalizeShopItems({items:rawItems});
+      setAllItems(normalized);setLoading(false);setShowingSaved(false);setError("");
+      // Save after the first paint. Record departures only from a fresh
+      // catalogue for this language, not from an intermediate enrichment.
+      clearTimeout(saveTimer);
+      saveTimer=window.setTimeout(()=>{
+        if(signal.aborted)return;
+        if(!recorded){
+          recorded=true;
+          const activeIds=new Set(base.map(item=>item.id||item.mainId||item.offerId).filter(Boolean));
+          const goneNow=(prior.items??[])
+            .filter(item=>item.id&&!activeIds.has(item.id))
+            .map(item=>({...item,outDate:item.outDate||new Date().toISOString()}));
+          if(goneNow.length){
+            const merged=mergeRecentlyGone(readRecentlyGone(),goneNow);
+            setRecentlyGone(merged);saveRecentlyGone(merged);
           }
         }
-
-        let rawItems = getRawShopItems(payload);
-        const newnessResponse = await newnessRequest;
-
-        if (newnessResponse?.ok) {
-          try {
-            const newnessText = await newnessResponse.text();
-            const newnessPayload = newnessText ? JSON.parse(newnessText) : {};
-            const newnessItems = getRawShopItems(newnessPayload);
-            const newnessById = new Map(
-              newnessItems
-                .map((item) => [String(item?.id || item?.offerId || ""), item])
-                .filter(([id]) => id)
-            );
-
-            const getOfferId = (item) => String(item?.offerId || item?.id || "");
-            const canVerifyOffers = newnessPayload.hasOfferIndex === true &&
-              rawItems.some((item) => newnessById.has(getOfferId(item)));
-            rawItems = rawItems.filter((item) => {
-              if (!canVerifyOffers || getDisplaySection(item).trim().toLowerCase() !== "shop") return true;
-              return newnessById.has(getOfferId(item));
-            }).map((item) => {
-              const itemId = getOfferId(item);
-              const historyData = newnessById.get(itemId);
-
-              if (!historyData) {
-                return { ...item, isFirstAppearance: false };
-              }
-
-              const useOfferArtwork = historyData.isBundle !== true || historyData.hasBundleArtwork === true;
-              const authoritativeGallery = useOfferArtwork && Array.isArray(historyData.galleryImages)
-                ? historyData.galleryImages.filter(Boolean)
-                : [];
-              const primaryImage = normalizeUrl(
-                useOfferArtwork ? historyData.primaryImage || authoritativeGallery[0] : ""
-              );
-              const currentIncludedItems = Array.isArray(item.includedItems)
-                ? item.includedItems
-                : [];
-              const currentIncludedById = new Map(
-                currentIncludedItems
-                  .map((entry) => [String(entry?.id || ""), entry])
-                  .filter(([id]) => id)
-              );
-              const authoritativeIncludedItems = Array.isArray(historyData.includedItems)
-                ? historyData.includedItems
-                    .filter((entry) => entry?.id)
-                    .map((entry) => ({
-                      ...(currentIncludedById.get(String(entry.id)) || {}),
-                      ...entry,
-                    }))
-                : [];
-
-              const preserveBundle = historyData.isBundle === false &&
-                (item.isBundle === true || /^(?:bundle|lote)$/i.test(asText(item.typeEnglish).trim())) &&
-                new Set([...currentIncludedItems, ...authoritativeIncludedItems]
-                  .filter((entry) => getRawTypeKey(entry.typeEnglish || entry.typeLocalized, entry) === "outfit")
-                  .map((entry) => entry.id || getDisplayName(entry))).size > 1;
-              if (preserveBundle) return { ...item, isBundle: true, isFirstAppearance: historyData.isFirstAppearance === true };
-
-              return {
-                ...item,
-                nameLocalized: historyData.offerName || item.nameLocalized,
-                isBundle:
-                  typeof historyData.isBundle === "boolean"
-                    ? historyData.isBundle
-                    : item.isBundle,
-                isVehicleOffer: historyData.isVehicleOffer ?? item.isVehicleOffer,
-                hasBundleArtwork: historyData.hasBundleArtwork,
-                typeEnglish: historyData.typeEnglish || item.typeEnglish,
-                typeLocalized: historyData.typeLocalized || item.typeLocalized,
-                primaryImage: primaryImage || item.primaryImage,
-                image: primaryImage || item.image,
-                galleryImages:
-                  authoritativeGallery.length > 0
-                    ? authoritativeGallery
-                    : item.galleryImages,
-                includedItems:
-                  authoritativeIncludedItems.length > 0
-                    ? authoritativeIncludedItems
-                    : item.includedItems,
-                isFirstAppearance: historyData.isFirstAppearance === true,
-              };
-            });
-          } catch {
-            // Si el historial falla, la tienda continúa sin inventar etiquetas.
-          }
-        }
-
-        const normalized = normalizeShopItems({ items: rawItems });
-
-        if (typeof window !== "undefined") {
-          const previousSnapshot = readSnapshot();
-          const currentIds = new Set(normalized.map((item) => item.id));
-
-          const goneNow = previousSnapshot
-            .filter((item) => !currentIds.has(item.id))
-            .map((item) => ({
-              ...item,
-              outDate: item.outDate || new Date().toISOString(),
-            }));
-
-          const mergedGone = mergeRecentlyGone(readRecentlyGone(), goneNow);
-          setRecentlyGone(mergedGone);
-          saveRecentlyGone(mergedGone);
-          saveShopSnapshot(rawItems);
-        }
-
-        setAllItems(normalized);
-      } catch (err) {
-        setError(err.message || "No se pudo cargar la tienda");
-      } finally {
-        setLoading(false);
-      }
+        saveShopSnapshot(normalized,language,at);
+      },45);
     }
 
-    loadShop();
-  }, [language]);
+    async function load(){
+      // This request can finish later without blocking the initial cards.
+      void requestShopJson(`/api/gkg-shop-newness?lang=${language}&schema=offers-v6`,signal).then(response=>{
+        if(!signal.aborted&&response.ok&&response.data){newnessPayload=response.data;publish();}
+      });
+      const today=shopCycle(Date.now());
+      let usingBackup=false,fresh=await requestShopJson(`/api/gkg-shop-display?lang=${language}`,signal,12000);
+      if(!signal.aborted&&fresh.status===404)fresh=await requestShopJson(`/api/shop?lang=${language}`,signal,9500);
+      if(signal.aborted)return;
+      const freshAt=Number.isFinite(fresh.data?.at)?fresh.data.at:Date.now();
+      base=fresh.ok&&shopCycle(freshAt)===shopCycle(Date.now())?getRawShopItems(fresh.data):[];
+      at=freshAt;
+      if(!base.length){
+        const backup=await requestShopJson(`/api/gkg-shop-source?lang=${language}`,signal,4500);
+        if(signal.aborted)return;
+        usingBackup=true;at=Date.now();
+        base=backup.ok?getRawShopItems(backup.data):[];
+      }
+      if(today!==shopCycle(Date.now())){refreshCatalogue();return;}
+      if(!base.length){
+        setLoading(false);
+        setError(language==="en"?"The shop is temporarily unavailable.":"No se pudo actualizar la tienda. Inténtalo de nuevo.");
+        return;
+      }
+      publish();
+      if(!usingBackup&&base.some(item=>!hasValidApiOutDate(item))){
+        const fallback=await requestShopJson(`/api/gkg-shop-source?lang=${language}`,signal,6500);
+        if(signal.aborted||!fallback.ok)return;
+        const offers=getRawShopItems(fallback.data);
+        dates=new Map(offers.filter(hasValidApiOutDate).map(item=>[String(item.offerId||item.id||item.mainId||""),getLatestOutDate(item)]));
+        if(dates.size)publish();
+      }
+    }
+    void load().catch(()=>{
+      if(!signal.aborted){setLoading(false);setError(language==="en"?"The shop is temporarily unavailable.":"No se pudo actualizar la tienda. Inténtalo de nuevo.");}
+    });
+    return ()=>{controller.abort();clearTimeout(saveTimer);};
+  }, [language,catalogueCycle,refreshCatalogue]);
 
   const sections = useMemo(
     () => groupItemsBySection(allItems, sectionViews).map((group) => group.id),
@@ -4772,7 +4738,7 @@ export default function Home() {
     [cart]
   );
 
-  function addToCart(item, openCartPanel = true) {
+  const addToCart=useCallback((item, openCartPanel = true)=>{
     setCart((prev) => {
       const existing = prev.find((entry) => entry.id === item.id);
       if (existing) {
@@ -4789,7 +4755,8 @@ export default function Home() {
     if (openCartPanel) {
       setCartOpen(true);
     }
-  }
+  },[]);
+  const quickAdd=useCallback(item=>addToCart(item,false),[addToCart]);
 
   function updateCartQty(id, qty) {
     if (qty <= 0) {
@@ -4839,7 +4806,7 @@ export default function Home() {
   const authLabel = sessionUser?.id ? labels.myProfile : labels.login;
 
   return (
-    <main data-shop-theme={novemberTheme ? "november" : "default"} className="min-h-screen w-full overflow-x-hidden bg-[radial-gradient(circle_at_top,_rgba(0,255,102,0.14),_transparent_20%),linear-gradient(180deg,_#000000_0%,_#021106_45%,_#000000_100%)] text-white">
+    <main data-shop-theme={season} className="min-h-screen w-full overflow-x-hidden bg-[radial-gradient(circle_at_top,_rgba(0,255,102,0.14),_transparent_20%),linear-gradient(180deg,_#000000_0%,_#021106_45%,_#000000_100%)] text-white">
       <style jsx global>{`
         main[data-shop-theme="november"] {
           isolation: isolate;
@@ -5011,19 +4978,6 @@ export default function Home() {
               </svg>
             </button>
 
-            <Link
-              href={authHref}
-              aria-label={authLabel}
-              title={authLabel}
-              className="inline-flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl border border-[#1eff7a]/35 bg-[#07140f] p-1.5 text-[#67ff9a] shadow-[0_0_18px_rgba(21,216,99,0.10)] transition hover:scale-105 hover:border-[#67ff9a] hover:bg-[#0b1f15] md:h-12 md:w-12"
-            >
-              <img
-                src="/gankergames-profile-icon.png"
-                alt={authLabel}
-                className="h-full w-full object-contain"
-              />
-            </Link>
-
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -5036,69 +4990,29 @@ export default function Home() {
                 <span className="block h-0.5 w-5 rounded-full bg-current" />
               </span>
             </button>
+            <Link href={authHref} aria-label={authLabel} title={authLabel}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-[#1eff7a]/35 bg-[#07140f] text-[#67ff9a] transition hover:bg-[#0b1f15] md:h-12 md:w-12">
+              <GkgProfileIcon size={27}/>
+            </Link>
           </div>
         </div>
       </header>
 
-      <MobileMenuDrawer
-        open={mobileMenuOpen}
-        labels={labels}
-        cartCount={cartCount}
-        authHref={authHref}
-        authLabel={authLabel}
-        onClose={() => setMobileMenuOpen(false)}
-        onCartOpen={() => setCartOpen(true)}
-      />
+      <MobileMenuDrawer open={mobileMenuOpen} labels={labels} language={language} season={season}
+        cartCount={cartCount} authHref={authHref} authLabel={authLabel} favoritesCount={shopFavorites.length}
+        onClose={()=>setMobileMenuOpen(false)} onCartOpen={()=>setCartOpen(true)} onFilters={()=>setFilterModalOpen(true)}
+        onSort={()=>setSortModalOpen(true)} onFavorites={()=>setFavoritesOpen(true)} onTutorial={()=>setTutorialPreviewOpen(true)} onReferences={()=>setReferencesOpen(true)} />
 
-      <button
-        type="button"
-        onClick={() => setFilterModalOpen(true)}
-        aria-label={labels.filterButton}
-        className="fixed left-4 top-[86px] z-[61] flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#8cff9f] bg-[linear-gradient(135deg,#0d2418_0%,#0a1c12_100%)] text-[#67ff9a] shadow-[0_0_0_2px_rgba(21,255,98,0.14),0_0_24px_rgba(21,255,98,0.32),0_10px_22px_rgba(0,0,0,0.40)] transition hover:scale-105 hover:border-[#b4ffc0] hover:text-white md:left-6 md:top-[98px] md:h-14 md:w-14"
-      >
-        <span className="relative block h-5 w-5 md:h-6 md:w-6">
-          <span className="absolute left-0 top-0 h-[2px] w-full rounded-full bg-current" />
-          <span className="absolute left-0 top-[7px] h-[2px] w-[82%] rounded-full bg-current md:top-[8px]" />
-          <span className="absolute left-0 top-[14px] h-[2px] w-[62%] rounded-full bg-current md:top-[16px]" />
-          <span className="absolute right-0 top-[-2px] h-1.5 w-1.5 rounded-full bg-current md:h-2 md:w-2" />
-          <span className="absolute right-1 top-[5px] h-1.5 w-1.5 rounded-full bg-current md:top-[6px] md:h-2 md:w-2" />
-          <span className="absolute right-2 top-[12px] h-1.5 w-1.5 rounded-full bg-current md:top-[14px] md:h-2 md:w-2" />
-        </span>
-      </button>
+      <div className="gkg-shop-quick-actions fixed left-3 top-[86px] z-[61] flex flex-col gap-2 md:left-5 md:top-[98px]" role="group" aria-label={language==="en"?"Shop shortcuts":"Atajos de tienda"}>
+        {[[labels.filterButton,SlidersHorizontal,()=>setFilterModalOpen(true)],[labels.sortButton,ArrowDownWideNarrow,()=>setSortModalOpen(true)],
+          [language==="en"?"Open favorites":"Abrir favoritos",Heart,()=>setFavoritesOpen(true)]].map(([label,Icon,onClick],index)=><button key={label} type="button" aria-haspopup="dialog" aria-label={label} title={label} onClick={onClick}
+          className="relative grid h-10 w-10 place-items-center rounded-full border-2 border-[#8cff9f] bg-[#07140f] text-[#67ff9a] shadow-[0_0_24px_rgba(21,255,98,0.32)] transition hover:scale-105 focus-visible:outline focus-visible:outline-2 md:h-12 md:w-12">
+          <Icon size={21} fill={index===2&&shopFavorites.length?"currentColor":"none"}/>
+          {index===2&&shopFavorites.length>0&&<span className="absolute -right-1 -top-1 rounded-full bg-rose-600 px-1.5 text-[11px] font-black text-white">{shopFavorites.length}</span>}
+        </button>)}
+      </div>
+      <ShopReferences open={referencesOpen} onClose={()=>setReferencesOpen(false)} english={language==="en"}/>
 
-      <button
-        type="button"
-        onClick={() => setSortModalOpen(true)}
-        aria-label={labels.sortButton}
-        className="fixed left-4 top-[146px] z-[61] flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#8cff9f] bg-[linear-gradient(135deg,#0d2418_0%,#0a1c12_100%)] text-[#67ff9a] shadow-[0_0_0_2px_rgba(21,255,98,0.14),0_0_24px_rgba(21,255,98,0.32),0_10px_22px_rgba(0,0,0,0.40)] transition hover:scale-105 hover:border-[#b4ffc0] hover:text-white md:left-6 md:top-[166px] md:h-14 md:w-14"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          className="h-7 w-7 md:h-8 md:w-8"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M4 6h7" />
-          <path d="M4 12h5" />
-          <path d="M4 18h3" />
-          <path d="M15 19V5" />
-          <path d="m11 9 4-4 4 4" />
-          <path d="M21 5v14" />
-          <path d="m17 15 4 4 4-4" />
-        </svg>
-      </button>
-
-      <button type="button" onClick={() => setFavoritesOpen(true)}
-        aria-label={language === "en" ? "Open favorites" : "Abrir favoritos"} aria-haspopup="dialog"
-        className="fixed left-4 top-[206px] z-[61] flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#8cff9f] bg-[linear-gradient(135deg,#0d2418_0%,#0a1c12_100%)] text-[#67ff9a] shadow-[0_0_24px_rgba(21,255,98,0.32)] transition hover:scale-105 md:left-6 md:top-[234px] md:h-14 md:w-14">
-        <ShopHeart key={shopFavorites.length} filled={shopFavorites.length > 0}
-          className={shopFavorites.length ? "gkg-favorite-pop h-7 w-7" : "h-7 w-7"} />
-        {shopFavorites.length > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-rose-600 px-1.5 text-[11px] font-black text-white">{shopFavorites.length}</span>}
-      </button>
       <FavoritesDialog open={favoritesOpen} items={shopFavorites} language={language}
         onClose={() => setFavoritesOpen(false)} onOpenItem={openShopItem}
         onRemove={(id) => setFavoriteIds((ids) => ids.filter((saved) => saved !== id))} />
@@ -5174,7 +5088,7 @@ export default function Home() {
             <p className="text-center text-sm font-black uppercase tracking-[0.34em] text-[#7dffae] drop-shadow-[0_0_12px_rgba(103,255,154,0.36)] md:text-base">{labels.objectsFortnite}</p>
             <p className="mt-3 text-center text-sm font-black text-white md:text-base">{labels.nextUpdate}</p>
             <p className="mt-2 text-center text-3xl font-black tracking-wider sm:text-4xl md:text-5xl">
-              {timeLeft}
+              <ShopRotationCountdown onRotate={refreshCatalogue} onMinute={setDisplayMinute}/>
             </p>
             <p className="mt-2 text-center text-xs text-slate-300 md:text-sm">{labels.shopChangesAt}</p>
           </div>
@@ -5187,6 +5101,7 @@ export default function Home() {
                 {titleText}
               </h2>
               <NovemberSwitch active={season} onToggle={setSeason} english={language === "en"} />
+              <button className="mx-auto mt-2 inline-flex items-center justify-center gap-2 rounded-xl border border-[#63ff9b]/35 bg-[#07140f] px-3 py-2 text-xs font-black text-[#63ff9b]" type="button" onClick={()=>setReferencesOpen(true)}><Star size={15}/>{language==="en"?"Shop reviews":"Referencias de la tienda"}</button>
             </div>
 
             <div className="flex w-full flex-col gap-3">
@@ -5210,46 +5125,6 @@ export default function Home() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                {ENABLE_FEATURED_VBUCKS_BUTTON ? (
-                <Link
-                  href="/vbucks"
-                  aria-label="paVos"
-                  title="paVos"
-                  className="flex h-12 w-[112px] items-center justify-center overflow-hidden rounded-2xl border-2 border-[#8cff9f] bg-[linear-gradient(135deg,#0d2418_0%,#0a1c12_100%)] px-3 text-white shadow-[0_0_0_2px_rgba(21,255,98,0.14),0_0_22px_rgba(21,255,98,0.26),0_8px_18px_rgba(0,0,0,0.30)] transition hover:scale-105 hover:border-[#b4ffc0] hover:text-white"
-                >
-                  <span className="text-[21px] font-black leading-none tracking-[-0.04em] text-white drop-shadow-[0_2px_3px_rgba(0,0,0,.32)]">
-                    PaVos
-                  </span>
-                </Link>
-                ) : (
-                  <button
-                    type="button"
-                    disabled
-                    title="PaVos no disponible temporalmente"
-                    className="flex h-12 w-[112px] cursor-not-allowed items-center justify-center rounded-2xl border-2 border-white/25 bg-white/5 px-3 text-[21px] font-black text-white/55"
-                  >
-                    PaVos
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setTutorialPreviewOpen(true)}
-                  aria-label="Abrir tutorial de compra"
-                  title="Abrir tutorial de compra"
-                  className="relative flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-[#8cff9f] bg-[linear-gradient(135deg,#0d2418_0%,#0a1c12_100%)] text-[#67ff9a] shadow-[0_0_0_2px_rgba(21,255,98,0.14),0_0_22px_rgba(21,255,98,0.26),0_8px_18px_rgba(0,0,0,0.30)] transition hover:scale-105 hover:border-[#b4ffc0] hover:text-white"
-                >
-                  <span className="absolute left-[calc(100%+0.32rem)] top-1/2 -translate-y-1/2 whitespace-nowrap rounded-full border border-red-300/40 bg-[linear-gradient(135deg,#ff2f2f_0%,#980000_100%)] px-1.5 py-[2px] text-[7px] font-black uppercase tracking-[0.08em] leading-none text-white shadow-[0_0_10px_rgba(255,0,0,0.30)]">
-                    Tuto de compra
-                  </span>
-                  <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="3" y="5" width="13" height="14" rx="3" />
-                    <path d="m10 10 4 2-4 2v-4Z" fill="currentColor" stroke="none" />
-                    <path d="m16 10 5-3v10l-5-3" />
-                  </svg>
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -5262,7 +5137,9 @@ export default function Home() {
           </div>
         )}
 
-        {error && (
+        {showingSaved&&<p role="status" className="mb-3 px-1 text-xs text-white/75">{language==="en"?"Showing the latest saved catalogue while the shop refreshes.":"Mostrando el último catálogo guardado mientras se actualiza la tienda."}</p>}
+
+        {error && !showingSaved && (
           <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-red-300">
             {error}
           </div>
@@ -5274,7 +5151,7 @@ export default function Home() {
           </div>
         )}
 
-        {!loading && !error && visibleGroups.length > 0 && (
+        {(!loading || showingSaved) && visibleGroups.length > 0 && (
           <div className="space-y-10">
             {visibleGroups.map((group) => {
               return (
@@ -5331,8 +5208,9 @@ export default function Home() {
                         item={item}
                         labels={labels}
                         language={language}
+                        displayMinute={displayMinute}
                         onOpen={openShopItem}
-                        onQuickAdd={(entry) => addToCart(entry, false)}
+                        onQuickAdd={quickAdd}
                         favorite={favoriteIdsSet.has(item.id)}
                         onToggleFavorite={selectedSection !== "LEFT" && canFavoriteOffer(item, favoritesNow) ? toggleFavorite : undefined}
                         groupKey={group.id}
@@ -5405,6 +5283,8 @@ export default function Home() {
       />
 
       <CartDrawer
+        key={sessionUser?.id??"guest"}
+        signedIn={Boolean(sessionUser)} supabase={supabase}
         open={cartOpen}
         labels={labels}
         language={language}

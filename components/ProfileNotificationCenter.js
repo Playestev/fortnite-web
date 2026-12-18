@@ -110,6 +110,10 @@ function getNotificationVisual(type) {
     wall_following: { icon: UserPlus, bubble: "bg-violet-950 text-violet-100 border-violet-300/55" },
     mission_ready: { icon: Trophy, bubble: "bg-yellow-950 text-yellow-100 border-yellow-300/55" },
     ganki_done: { icon: BadgeCheck, bubble: "bg-emerald-950 text-emerald-100 border-emerald-300/55" },
+    coupon_received: { icon: Ticket, bubble: "bg-violet-950 text-violet-100 border-violet-300/55" },
+    draw_coupon: { icon: Trophy, bubble: "bg-yellow-950 text-yellow-100 border-yellow-300/55" },
+    prize_won: { icon: Trophy, bubble: "bg-yellow-950 text-yellow-100 border-yellow-300/55" },
+    site_update: { icon: Zap, bubble: "bg-emerald-950 text-emerald-100 border-emerald-300/55" },
   };
 
   return (
@@ -125,6 +129,17 @@ function getNotificationDestination(item) {
   const type = String(item?.notification_type || "");
 
   if (type === "important_update") {
+    if (["coupon_received", "draw_coupon"].includes(metadata.gkg_event)) return { tab: "Premios" };
+    if (metadata.gkg_event === "prize_won") return { tab: "Sorteos" };
+    if (metadata.gkg_event === "site_update") {
+      switch (metadata.page) {
+        case "tienda": return { href: "/tienda" };
+        case "muro": return { href: "/muro" };
+        case "isla": return { href: "/ganker-island" };
+        case "perfil": return { tab: "Perfil" };
+        default: return { href: "/" };
+      }
+    }
     if (["mission_ready", "ganki_done"].includes(metadata.gkg_event)) return { href: "/perfil?tab=Misiones" };
     if (["wall_comment", "wall_interest", "wall_following"].includes(metadata.gkg_event)) {
       const post = String(metadata.post_id || "");
@@ -397,6 +412,7 @@ export default function ProfileNotificationCenter({
   onNavigateTab,
 }) {
   const triggerRef = useRef(null);
+  const loadSequence = useRef(0);
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -494,23 +510,21 @@ export default function ProfileNotificationCenter({
     };
   }, [visibleNotifications]);
 
-  const loadNotifications = useCallback(async () => {
+  const loadNotifications = useCallback(async ({ sync = false, quiet = false } = {}) => {
+    const sequence = ++loadSequence.current;
     if (!supabase || !userId) {
       setNotifications([]);
       return;
     }
 
-    setLoading(true);
-    setMessage("");
+    if (!quiet) { setLoading(true); setMessage(""); }
 
     try {
-      const { error: syncError } = await supabase.rpc(
-        "sync_my_profile_notifications"
-      );
-
-      if (syncError) {
-        console.warn("Notification sync warning:", syncError.message);
+      if (sync) {
+        const { error: syncError } = await supabase.rpc("sync_my_profile_notifications");
+        if (syncError) console.warn("Notification sync warning:", syncError.message);
       }
+      if (sequence !== loadSequence.current) return;
 
       const { data, error } = await supabase
         .from("profile_notifications")
@@ -523,19 +537,30 @@ export default function ProfileNotificationCenter({
 
       if (error) throw error;
 
-      setNotifications(data || []);
+      if (sequence === loadSequence.current) setNotifications(data || []);
     } catch (error) {
-      console.error("Notification load error:", error);
-      setMessage(error.message || "No se pudieron cargar las notificaciones.");
+      if (sequence === loadSequence.current && !quiet) {
+        console.error("Notification load error:", error);
+        setMessage("No se pudieron cargar las notificaciones.");
+      }
     } finally {
-      setLoading(false);
+      if (sequence === loadSequence.current) setLoading(false);
     }
   }, [supabase, userId]);
 
   useEffect(() => {
     if (!supabase || !userId) return undefined;
 
-    loadNotifications();
+    setNotifications([]);
+    let pending,active=true;
+    const refresh = () => {
+      if (!active || document.hidden || pending) return;
+      pending=setTimeout(() => { pending=0; void loadNotifications({ quiet: true }); }, 180);
+    };
+    const backup=setInterval(refresh, 30_000);
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    loadNotifications({ sync: true });
 
     const channel = supabase
       .channel(`profile-notifications-${userId}`)
@@ -547,12 +572,16 @@ export default function ProfileNotificationCenter({
           table: "profile_notifications",
           filter: `profile_id=eq.${userId}`,
         },
-        () => loadNotifications()
+        refresh
       )
-      .subscribe();
+      .subscribe(status => { if (status === "SUBSCRIBED") refresh(); });
 
     return () => {
-      supabase.removeChannel(channel);
+      active=false;++loadSequence.current;
+      clearTimeout(pending);clearInterval(backup);
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+      void supabase.removeChannel(channel);
     };
   }, [loadNotifications, supabase, userId]);
 
@@ -700,6 +729,7 @@ export default function ProfileNotificationCenter({
     updateDesktopPosition();
     setClosing(false);
     setOpen(true);
+    void loadNotifications({ quiet: true });
   }
 
   if (!userId) return null;
@@ -836,7 +866,7 @@ export default function ProfileNotificationCenter({
 
             <button
               type="button"
-              onClick={loadNotifications}
+              onClick={() => loadNotifications({ sync: true })}
               disabled={loading}
               className="rounded-xl border border-[#0b6b3a] bg-[#001208] px-2.5 py-1.5 text-[11px] font-black text-[#d7f5df] transition hover:border-[#1eff7a] hover:bg-[#002713] disabled:opacity-55"
             >
