@@ -1,13 +1,16 @@
 import { useCallback,useEffect,useRef,useState } from "react";
+import { lockIslandLandscape } from "./islandOrientation.mjs";
 
 export default function useIslandDisplay(){
   const surface=useRef(null),pending=useRef(false);
   const [display,setDisplay]=useState("window");
+  const [rotation,setRotation]=useState("auto");
 
   useEffect(()=>{
     const sync=()=>{
       const active=surface.current&&document.fullscreenElement===surface.current;
       setDisplay(current=>active?"native":current==="native"?"window":current);
+      if(!active)setRotation(current=>current==="locked"?"auto":current);
     };
     document.addEventListener("fullscreenchange",sync);
     return ()=>document.removeEventListener("fullscreenchange",sync);
@@ -34,6 +37,8 @@ export default function useIslandDisplay(){
   },[]);
 
   const exitDisplay=useCallback(async()=>{
+    try{window.screen?.orientation?.unlock?.();}catch{}
+    setRotation("auto");
     if(surface.current&&document.fullscreenElement===surface.current){
       try{await document.exitFullscreen();}catch{return;}
     }
@@ -41,6 +46,14 @@ export default function useIslandDisplay(){
   },[]);
 
   function toggleDisplay(){return display==="window"?enterDisplay():exitDisplay();}
+  async function toggleLandscape(){
+    if(rotation==="locked"){
+      try{window.screen?.orientation?.unlock?.();}catch{}
+      setRotation("auto");return;
+    }
+    if(display!=="native")await enterDisplay();
+    setRotation(await lockIslandLandscape(window.screen)?"locked":"rotate");
+  }
 
-  return {surface,display,toggleDisplay,enterDisplay,exitDisplay};
+  return {surface,display,toggleDisplay,enterDisplay,exitDisplay,toggleLandscape,rotation};
 }

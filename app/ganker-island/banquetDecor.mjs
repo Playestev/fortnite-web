@@ -101,7 +101,6 @@ const dispenser=(()=>{
   m.box(0,-.077,.796,w,d-.14,1.10,"#7c2434");
   m.box(0,0,1.474,w+.052,d+.047,.163,"#af3440",{pattern:"snow",ink:cream});
   m.box(0,d*.52,1.487,w*.80,.025,.110,"#214537");
-  lettering(m,"HELADOS",0,d*.543,1.483,.016,cream);
   m.box(0,d*.527,.787,w*.80,.026,.454,"#c7b59f");
   m.box(0,d*.583,.556,w*.79,.143,.055,"#6d6060");
   for(let i=0;i<11;i++)m.box((i-5)*.042,d*.598,.588,.021,.101,.009,i%2?"#af9f9a":"#837970");
@@ -133,6 +132,16 @@ const booth=(()=>{
   const m=mesh(),w=PHOTO.length,d=PHOTO.width,h=PHOTO.height;
   m.box(0,0,.042,w+.031,d+.057,.087,"#573830");
   m.box(0,0,.106,w-.051,d-.05,.039,"#572d38",{pattern:"grid",ink:"#815261"});
+  // A visible velvet threshold marks where players use the booth from the aisle.
+  for(const s of [-1,1]){
+    m.prism(circle(9,.082),s*.61,d*.403,.015,.032,"#70513b");
+    m.beam([s*.61,d*.403,.044],[s*.61,d*.403,.67],.026,.022,gold,7);
+    m.ellipsoid(s*.61,d*.403,.679,.045,.044,.048,gold,8,4);
+  }
+  for(let i=0;i<8;i++){
+    const x=n=>-.61+n*1.22/8,z=n=>.65-.101*Math.sin(n*Math.PI/8);
+    m.beam([x(i),d*.403,z(i)],[x(i+1),d*.403,z(i+1)],.038,.037,"#a93546",7);
+  }
   m.box(0,-(d-.12)/2,1.083,w,.128,2.14,"#305144",{pattern:"snow",ink:"#52715b"});
   m.box(0,-.66,1.207,1.37,.044,1.71,"#577f69",{pattern:"snow",ink:"#d8e1b2"});
   for(const s of [-1,1]){
@@ -160,7 +169,6 @@ const booth=(()=>{
   m.box(0,0,2.131,w+.080,d+.074,.174,"#345540");
   m.box(0,d*.511,2.122,w+.013,.05,.194,red,{pattern:"snow",ink:"#eac38b"});
   m.box(0,d*.546,2.124,w*.80,.028,.130,"#542d3a");
-  lettering(m,"GANKER FOTO",0,d*.566,2.121,.017,cream);
   for(const z of [2.033,2.211])m.box(0,d*.548,z,w+.063,.027,.024,gold);
   for(let i=0;i<20;i++){
     const x=(i-9.5)*.087,y=d*.55,z=1.98-.073*Math.cos((i-9.5)*Math.PI/10);
@@ -187,7 +195,7 @@ const served=[
   [-.322,-1.55,0,.89],[.373,-1.43,4,.86],[-.351,-1.05,3,1.06],[.353,-.82,5,.94],
   [-.361,-.37,0,1.05],[.381,-.12,2,1.04],[-.367,.21,1,1.08],[.347,.34,4,.89],
   [-.347,.77,5,.92],[.375,.97,3,1.05],[-.356,1.37,2,1.04],[.361,1.57,1,1.00],
-  [-.35,1.83,4,.74],[.358,-1.82,0,.82],[.317,.05,0,.74],
+  [.407,-.46,7,.85],[.358,-1.82,6,.96],[.317,.05,6,.85],[-.409,1.15,7,.83],
 ];
 const fixed=[instance(banquet,TABLE.x,TABLE.y,0),instance(dispenser,ICE.x,ICE.y,0,-Math.PI/2),
   instance(booth,PHOTO.x,PHOTO.y,0,Math.PI/2,PHOTO.scale),
@@ -195,14 +203,22 @@ const fixed=[instance(banquet,TABLE.x,TABLE.y,0),instance(dispenser,ICE.x,ICE.y,
   ...[1,2,6].map((style,i)=>instance(itemMesh({kind:"ice",style}),ICE.x+.26*ICE.scale,ICE.y+(-.224+.218*i)*ICE.scale,.588*ICE.scale,1.50,.64*ICE.scale)),
 ];
 fixed[0].scale=TABLE.scale;fixed[1].scale=ICE.scale;
-const hot=[...served.flatMap(([x,y,style,s])=>[1,3,4,5].includes(style)?[[TABLE.x+x,TABLE.y+y,TABLE.height+.058+(style===1?.232:style===3?.174:.15)*s]]:[]),
+const signText=(message,y,z,size,x,point,angle,scale)=>{
+  const m=mesh();lettering(m,message,0,y,z,size,cream);return instance(m.faces,x,point,0,angle,scale);
+};
+const localizedSigns=[false,true].map(english=>[
+  signText(english?"ICE CREAM":"HELADOS",ICE.width*.543,1.483,english?.012:.016,ICE.x,ICE.y,-Math.PI/2,ICE.scale),
+  signText(english?"GANKER PHOTO":"GANKER FOTO",PHOTO.width*.566,2.121,english?.015:.017,PHOTO.x,PHOTO.y,Math.PI/2,PHOTO.scale),
+]);
+const hot=[...served.flatMap(([x,y,style,s])=>[1,3,4,5,6].includes(style)?[[TABLE.x+x,TABLE.y+y,TABLE.height+.058+(style===1?.232:style===3?.174:.15)*s]]:[]),
   [TABLE.x,TABLE.y-1.12,TABLE.height+.323],[TABLE.x,TABLE.y+1.09,TABLE.height+.323]].map(([x,y,z])=>
     [TABLE.x+(x-TABLE.x)*TABLE.scale,TABLE.y+(y-TABLE.y)*TABLE.scale,z*TABLE.scale]);
 
-export function banquetGeometry(at,reduced=false){
-  if(reduced)return fixed;
+export function banquetGeometry(at,reduced=false,english=false){
+  const base=[...fixed,...localizedSigns[english?1:0]];
+  if(reduced)return base;
   const t=(at%48_000)/1000;
-  return [...fixed,...hot.flatMap(([x,y,z],i)=>steam.map((faces,j)=>{
+  return [...base,...hot.flatMap(([x,y,z],i)=>steam.map((faces,j)=>{
     const phase=(t*.83+(j+i*.19)*.245)%1;
     return instance(faces,x+Math.sin(phase*5.8+i)*phase*.11,y+Math.cos(phase*6.2+i)*phase*.077,
       z+phase*.42,j*.71+i*.21,.36+phase*.88,.25*Math.sin(t*.7+j));

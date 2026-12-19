@@ -1,5 +1,6 @@
 import { DROP_POINTS,GIFTS,PAINTINGS,PINATA,PINATA_BASE,PINATA_BODY_MS,PINATA_SCALE,PINATA_TOP,STICKS,STICK_COLORS,TREE,TREATS,cabinGifts,dropStyle,hasDrop,pinataAt,pinataMotion } from "./fiestaCatalog.mjs";
 import { makeBanquetItems } from "./banquetItems.mjs";
+import {cleanTicket,ticketDigits,ticketSerial} from "./venuePlans.mjs";
 
 const TAU=Math.PI*2,clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n));
 const tint=(hex,n)=>"#"+hex.slice(1).match(/../g).map(v=>clamp(Math.round(parseInt(v,16)+n),0,255).toString(16).padStart(2,"0")).join("");
@@ -331,7 +332,7 @@ function pineModel(){
 }
 
 function frameModel(tile){
-  const m=mesh(),w=.98,h=1.20,p=.064;
+  const m=mesh(),w=.751,h=.889,p=.056;
   m.box(0,.00,0,w,.086,h,"#625039");
   m.box(0,-.048,0,w-.045,.030,h-.045,"#b48747");
   m.box(0,-.064,0,w-p*2,.012,h-p*2,"#f1dfb9");
@@ -349,12 +350,46 @@ const gifts=GIFTS.map((_,i)=>giftModel(i));
 const treats=TREATS.map((_,i)=>candyModel(i));
 const pinata=pinataMesh(),pine=pineModel(),stick=stickModel(),painting=PAINTINGS.map((_,i)=>frameModel(i));
 const microphone=(()=>{
-  const m=mesh();m.beam([0,0,.012],[0,0,.210],.031,.027,"#282935",9);
-  m.beam([0,0,.020],[0,0,.036],.036,.036,"#44454d",9);
-  m.beam([0,0,.174],[0,0,.194],.031,.032,"#b7a986",9);
-  m.ellipsoid(0,0,.231,.048,.048,.059,"#92999a",10,6,{pattern:"grid",ink:"#575d62"});
-  m.ellipsoid(-.027,-.026,.249,.015,.007,.021,"#ccd3cc",7,4);
-  m.box(0,-.028,.131,.018,.008,.025,"#556557");
+  const m=mesh();m.beam([0,0,.006],[0,0,.251],.031,.040,"#252934",11);
+  m.beam([0,0,.012],[0,0,.036],.035,.035,"#414956",11);
+  m.beam([0,0,.228],[0,0,.246],.041,.053,"#8b9296",13);
+  m.beam([0,0,.252],[0,0,.268],.050,.054,"#c1b99b",13);
+  m.ellipsoid(0,0,.294,.057,.057,.057,"#a8b2b8",14,7,{pattern:"grid",ink:"#515d67"});
+  m.ellipsoid(-.026,-.028,.321,.018,.009,.015,"#e6e7dc",8,5);
+  m.beam([-.019,-.028,.078],[-.022,-.034,.212],.008,.006,"#77808e",6);
+  m.box(0,-.037,.147,.019,.008,.027,"#405b56");
+  m.box(0,-.044,.153,.009,.007,.009,"#85d096",{glow:true});
+  return m.faces;
+})();
+const printedTickets=new Map();
+function ticketMesh(value){
+  const n=cleanTicket(value)??1;
+  if(printedTickets.has(n))return printedTickets.get(n);
+  const m=mesh(),bg="#fff0ce",maroon="#9f3455",dark="#263d34",gold="#ce9f5d";
+  m.box(0,0,.102,.253,.025,.174,bg);
+  for(const sign of [-1,1]){
+    const y=sign*.016;
+    m.box(0,y,.172,.230,.006,.021,maroon);m.box(0,y,.034,.230,.006,.015,gold);
+    for(const x of [-.114,.114]){
+      m.box(x,y,.102,.011,.006,.130,maroon);
+      for(let k=0;k<5;k++)m.box(x*.81,y+sign*.003,.054+k*.018,.005,.006,.005,dark);
+    }
+    const order=Array.from(ticketSerial(n));
+    for(const [i,num] of order.entries())for(let j=0;j<15;j++)if(ticketDigits[Number(num)][j]==="1"){
+      const x=-sign*((i-1)*.058+(j%3-1)*.015),z=.138-Math.floor(j/3)*.017;
+      m.box(x,y+sign*.004,z,.014,.005,.016,dark);
+    }
+  }
+  printedTickets.set(n,m.faces);return m.faces;
+}
+const sparkler=(()=>{
+  const m=mesh();m.beam([0,0,.004],[0,0,.359],.015,.010,"#a39b95",8);
+  m.beam([0,0,.298],[0,0,.425],.018,.016,"#876d5a",8);
+  m.ellipsoid(0,0,.436,.032,.031,.040,"#ffba52",8,5,{glow:true});
+  m.ellipsoid(0,-.018,.446,.017,.014,.028,"#ffef9e",7,4,{glow:true});
+  for(let j=0;j<5;j++){
+    const a=j*TAU/5;m.beam([0,0,.445],[Math.cos(a)*.058,Math.sin(a)*.058,.414+(j%3)*.028],.010,.002,"#ffd57e",4,{glow:true});
+  }
   return m.faces;
 })();
 export const treeModel=pine;
@@ -375,8 +410,10 @@ const still=[instance(pine,...TREE,0),instance(rack,...STICKS,0),
 ];
 
 export function itemMesh(item){
+  if(item?.kind==="ticket")return ticketMesh(item.style);
   if(item?.kind==="stick")return stick;
   if(item?.kind==="mic")return microphone;
+  if(item?.kind==="sparkler")return sparkler;
   if(item?.kind==="gift")return gifts[item.style]??gifts[0];
   if(item?.kind==="food"||item?.kind==="ice")return banquetItems[item.kind][item.style]??banquetItems[item.kind][0];
   return treats[item?.style]??treats[0];
@@ -401,7 +438,7 @@ export function fiestaGeometry(state,now,reduced=false,pass=null){
     DROP_POINTS.forEach(([x,y],i)=>{
       if(!hasDrop(p.remaining,i))return;
       const t=clamp((age-i*12)/650),s=1-(1-t)**2;
-      objects.push(instance(treats[dropStyle(p.round,i)],mix(PINATA[0],x,s),mix(PINATA[1],y,s),.027+(reduced?0:Math.sin(t*Math.PI)*(.56+rand(i)*.38)),i*2.41,1.20,t*1.44));
+      objects.push(instance(treats[dropStyle(p.round,i)],mix(PINATA[0],x,s),mix(PINATA[1],y,s),.034+(reduced?0:Math.sin(t*Math.PI)*(.56+rand(i)*.38)),i*2.41,1.51,t*1.44));
     });
     if(age>290&&age<4800)shards.forEach((faces,i)=>{
       const a=i*TAU/shards.length,r=.36+rand(i,3)*.46;

@@ -166,12 +166,12 @@ const audio=(()=>{
   }
   const [x,y]=MIC_POINT;
   m.prism(ring(12,.147),x,y,deck+.008,.035,"#2b2527",null,.012);
-  m.beam([x,y,deck+.047],[x,y,deck+.949],.020,.014,"#b19f84",7);
-  m.beam([x,y,deck+.939],[x,y,deck+1.020],.038,.030,"#383138",7);
-  m.beam([x,y,deck+1.011],[x,y+.042,deck+1.041],.022,.020,"#5d515a",6);
+  m.beam([x,y,deck+.047],[x,y,deck+.580],.020,.014,"#b19f84",7);
+  m.beam([x,y,deck+.565],[x,y,deck+.630],.038,.030,"#383138",7);
+  m.beam([x,y,deck+.622],[x,y+.040,deck+.645],.022,.020,"#5d515a",6);
   return m.faces;
 })();
-export const stageMic=instance(itemMesh({kind:"mic",style:0}),MIC_POINT[0],MIC_POINT[1]+.083,1.648,Math.PI,1,.94,.092);
+export const stageMic=instance(itemMesh({kind:"mic",style:0}),MIC_POINT[0],MIC_POINT[1]+.078,1.260,Math.PI,1,.94,.092);
 
 export const stageGeometry=[frame,truss,decorations,audio,fixtures].map(faces=>instance(faces,0,0,0));
 for(const [x,y,s] of STAGE_TREES){

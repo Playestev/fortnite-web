@@ -57,7 +57,8 @@ export function maleHairMesh(id,h,base,put,plate,bottom=base){
     put(.14,h+7.60,-6.15,2.40,1.3,2.63,shine);
   }
   if(id===7){
-    for(let i=0;i<5;i++)put((i-2)*2.01,h+5.96,-.7+(i%2)*2.35,1.38,.35,2.63,i%2?shine:mids);
+    for(let i=0;i<13;i++)put(((i%5)-2)*1.97,h+5.97+(i%2)*.12,-3.2+Math.floor(i/5)*2.36,1.16,.24,1.43,i%3===1?shine:mids);
+    for(const side of [-1,1])for(let i=0;i<5;i++)put(side*(6.37-.045*(i%3)),h+2.89+(i%3)*.42,-3.29+i*1.62,.21,.29,.47,i%2?lowerDark:lowerMid);
     return;
   }
   for(let i=0;i<7;i++){
@@ -105,5 +106,45 @@ export function maleHairMesh(id,h,base,put,plate,bottom=base){
   if(id===11)for(const s of [-1,1]){
     put(s*6.4,h-3.8,-3.0,1.45,7.8,4.5,base);
     put(s*6.82,h-1.85,-2.64,.62,5.21,2.8,shine);
+  }
+  if([2,9,15,16].includes(id)){
+    // Hard parts and swept ridges give the combed cuts a sharper silhouette.
+    const flow=id===16?-1:1,m=id===15?1.75:id===9?1.19:.38;
+    const split=flow*(id===16?1.82:-2.89);
+    put(split,h+5.95,-.1,.45,.32,9.3,dark);
+    for(let i=0;i<7;i++){
+      const x=flow*(-2.07+i*.92),y=h+6.27+m+(i%3)*.18;
+      for(let j=0;j<3;j++)put(x+flow*j*.34,y-j*(id===15?.38:.24),3.72-j*1.68,
+        .83-j*.095,.47+j*.08,2.44,i%3?base:shine);
+    }
+    if(id===2||id===16)plate([[split+.13,h+5.55],[split+.43,h+5.50],[split+.14,h+4.48],[split-.14,h+4.50]],6.023,.18,shade(lowerMid,.80));
+  }else if([3,5,6,10,13,17].includes(id)){
+    const swoop=id===10?.86:id===5?.32:.59,small=id===6||id===17;
+    for(let i=0;i<8;i++){
+      const x=(i-3.5)*(small?1.32:1.47),z=(i%3)*1.62-.14;
+      const y=h+5.57+volume*.76+Math.sin(i*(id===13?1.47:.92)+id)*swoop;
+      const r=(small?.73:1.10)+(i%3)*.14;
+      put(x,y,z,r*1.54,r*.94,1.78+r,i%3===1?lowerMid:base);
+      put(x+.17,y+.43,z+.30,r*.84,.38+r*.14,1.11,i%2?shine:shade(base,1.14));
+      if(id===5||id===13||id===17)plate([[x-.53,y-.12],[x+.74,y+.15],[x+.30,y-1.06],[x-.28,y-.63]],5.91+(i%3)*.066,.76,i%2?base:mids);
+    }
+  }else if([1,11,12,18].includes(id)){
+    for(const s of [-1,1])for(let j=0;j<3;j++){
+      const x=s*(3.4+j*.83),back=-4.86-(j%2)*.73,drop=(id===11?6.4:id===1?4.84:3.00)+j*.37;
+      put(x,h+2.28-drop*.50,back,1.53,drop,1.4,j%2?bottom:lowerMid);
+      put(x+s*.26,h+2.05-drop*.36,back-.71,.41,drop*.58,.28,j%2?lowerDark:shade(bottom,1.23));
+    }
+    if(id===12)put(0,h+6.18,3.54,.85,.46,4.57,dark);
+  }else if(id===14||id===4){
+    const y=h+(id===14?3.44:4.03);
+    for(let i=0;i<9;i++){
+      const x=(i-4)*1.16,edge=id===14?Math.abs(i-4)*.15:((i+1)%3)*.21;
+      put(x,y+edge,5.81+(i%2)*.045,.86,.67+(i%3)*.20,.96,i%3?mids:shine);
+    }
+  }else if(id===8||id===19){
+    for(const s of [-1,1])for(let j=0;j<4;j++){
+      put(s*(4.8-j*.62),h+5.73+.19*j,-.92-j*.91,.49,.36,5.0,j%2?lowerMid:shine);
+    }
+    if(id===8)put(.28,h+6.22,-5.32,3.88,.48,3.97,lowerDark);
   }
 }

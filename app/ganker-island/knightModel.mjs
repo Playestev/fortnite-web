@@ -9,7 +9,8 @@ import { outfitTexture } from "./outfitPixels.mjs";
 import { fashionItem,fashionPalette,fashionTexture } from "./fashionCatalog.mjs";
 import { tailorTop } from "./tailoring.mjs";
 import { earringMesh } from "./earrings.mjs";
-import { makePose,welcomeArm } from "./islandMotion.mjs";
+import { LEFT_GRIP,RIGHT_GRIP,makePose,welcomeArm } from "./islandMotion.mjs";
+import { cleanTicket } from "./venuePlans.mjs";
 import { fitShoeAnkle,renderShoe,shoeShaftTop } from "./footwear.mjs";
 import { skirtLeg,tailorSkirt,tailorWomensArm,tailorWomensPants,tailorWomensTop,tailorWomensWaist } from "./womensTailoring.mjs";
 import { accessoryDefaultColor,bagMesh,hairTiePositions,hairUnderCap,hairUnderSantaHat,headFitAt,headwearMesh,necklaceMesh,wristMesh,wristTieMesh } from "./accessories.mjs";
@@ -67,7 +68,7 @@ function torsoSurface(shoulder,hip,sw,waist,amount,color,tex,belly=0,blouse=fals
   return {points,surfaces,uv:tex?uv:null};
 }
 
-export function makeKnight(source,{walking=false,frame=0,talking=false,crouch=0,running=false,airborne=false,wave=null,emote=null,held=null}={}){
+export function makeKnight(source,{walking=false,frame=0,talking=false,crouch=0,running=false,airborne=false,wave=null,emote=null,held=null,ticket=null}={}){
   const a=wardrobeForRender(source), parts=[];
   const put=(x,y,z,w,h,d,color,tex)=>parts.push({x,y,z,w,h,d,color,tex});
   const plate=(rim,z,d,color,tex)=>parts.push({rim,z,d,color,tex});
@@ -80,8 +81,8 @@ export function makeKnight(source,{walking=false,frame=0,talking=false,crouch=0,
   // Change limb lengths and joint locations, not the rendered image.
   const ankle=4+3*tall, knee=12+12*tall, hip=22+23*tall;
   const shoulder=35+37*tall, neck=38+42*tall;
-  const item=emote?.id==="pinata"?{kind:"stick",style:0}:held;
-  const pose=makePose({walking,frame,crouch,running,airborne,emote,holding:Boolean(item)},hip,knee,shoulder,ankle);
+  const item=emote?.id==="pinata"?{kind:"stick",style:0}:held,paper=cleanTicket(ticket);
+  const pose=makePose({walking,frame,crouch,running,airborne,emote,holding:Boolean(item),ticket:Boolean(paper)},hip,knee,shoulder,ankle);
   const attach=(part,transform)=>{
     const old=part.transform;
     part.transform=old?(x,y,z)=>transform(...old(x,y,z)):transform;
@@ -247,11 +248,11 @@ export function makeKnight(source,{walking=false,frame=0,talking=false,crouch=0,
       }
     }
     }
-    if(side===1&&(a.wr||a.rg))wristMesh(a.wr,a.rg,a.jc??accessoryDefaultColor("wr",a.wr),{
+    if(side===RIGHT_GRIP&&(a.wr||a.rg))wristMesh(a.wr,a.rg,a.jc??accessoryDefaultColor("wr",a.wr),{
       x:x-side*.37,y:elbow-5.78,width:cuff,depth:4.60+strength*.60,put,plate,
     });
-    if(side===-1&&a.hd===6&&!tiePoints.length)
-      wristTieMesh(a.yc??accessoryDefaultColor("hd",6),x+.37,elbow-5.78,cuff,4.60+strength*.60,put);
+    if(side===LEFT_GRIP&&a.hd===6&&!tiePoints.length)
+      wristTieMesh(a.yc??accessoryDefaultColor("hd",6),x-side*.37,elbow-5.78,cuff,4.60+strength*.60,put);
     {
       const previewWave=side===1&&Number.isFinite(wave)?welcomeArm(x,shoulder,elbow,wave):null;
       const rig=previewWave?{upper:(...v)=>pose.upper(...previewWave.upper(...v)),lower:(...v)=>pose.upper(...previewWave.lower(...v)),
@@ -272,23 +273,29 @@ export function makeKnight(source,{walking=false,frame=0,talking=false,crouch=0,
           tag(anchor,pose.upper,true);
         }
       }
-      if(side===1&&item){
-        const stake=item.kind==="stick",gift=item.kind==="gift",meal=item.kind==="food",ice=item.kind==="ice",eating=emote?.id==="eat",drink=drinkable(item);
-        const scale=stake?19.0:gift?18.0:item.kind==="mic"?21.0:(meal?13.7:ice?10.8:13.75)*(drink?1:.72+.092*(item.bites??3));
-        const wrist=(rig?.lower??pose.arm(side,x,elbow))(x-.55,elbow-6.30,stake?.66:gift?3.02:meal&&item.style>=4?2.38:1.23);
+      const carried=side===RIGHT_GRIP?item:paper?{kind:"ticket",style:paper}:null;
+      if(carried){
+        const item=carried;
+        const stake=item.kind==="stick",gift=item.kind==="gift",meal=item.kind==="food",ice=item.kind==="ice",sparkler=item.kind==="sparkler",eating=emote?.id==="eat",drink=drinkable(item);
+        const sweet=item.kind==="sweet"||item.kind==="cane",plate=meal&&item.style>=4;
+        const tag=item.kind==="ticket",mic=item.kind==="mic";
+        const scale=stake?19:gift?20:mic?25.6:sparkler?22:tag?26.6:(plate?28:meal?24.3:ice?30:sweet?26.8:17)*(drink?1:.79+.070*(item.bites??3));
+        const wrist=(rig?.lower??pose.arm(side,x,elbow))(x-side*.55,elbow-6.30,stake?.66:gift?2.96:plate?1.93:1.04);
+        if(!eating&&(!emote||emote.id.startsWith("dance")))wrist[0]+=side*(plate?1.53:tag?.74:1.19);
         const travel=emote?.id==="pinata"?Math.sin(Math.PI*(emote.progress??0)):0;
-        const tilt=stake?.20-1.70*travel:item.kind==="cane"?.19:drink&&eating?-.42:eating?-.16:.035;
-        const grip=stake?.135:gift?.062:item.kind==="cane"?.125:item.kind==="ornament"?.15:ice?.136:meal?(item.style>=4?.055:.09):.09;
+        const tilt=stake?side*(.20-1.70*travel):item.kind==="cane"?side*.19:sparkler?side*(.31+(emote?.id==="sparkWave"?Math.sin(emote.progress*Math.PI*2)*.54:0)):mic&&emote?.id==="sing"?.19:drink&&eating?.42:eating?.16:side*.065;
+        const grip=stake?.135:gift?.062:tag?.051:item.kind==="cane"?.125:item.kind==="ornament"?.15:ice?.118:meal?(item.style>=4?.027:.081):.09;
         const ids=new Map(),pts=[],s=Math.sin(tilt),c=Math.cos(tilt);
         const point=v=>{
           if(!ids.has(v)){
             ids.set(v,pts.length);
-            const [u,d,h]=v,z=h-grip,a=u-(item.kind==="cane"?.073:0);
-            pts.push([wrist[0]+(a*c+z*s)*scale,wrist[1]+(z*c-a*s)*scale,wrist[2]+(-d+z*(stake?.16+.18*travel:.04))*scale]);
+            const [u,d,h]=v,fromGrip=h-grip,a=u-(item.kind==="cane"?.073:0);
+            const z=plate?fromGrip*.74+d*.67:fromGrip,depth=plate?d*.74-fromGrip*.67:d;
+            pts.push([wrist[0]+(a*c+z*s)*scale,wrist[1]+(z*c-a*s)*scale,wrist[2]+(-depth+z*(stake?.16+.18*travel:.04))*scale]);
           }
           return ids.get(v);
         };
-        const surfaces=itemMesh(item).map(({v,color},i)=>({ids:v.map(point),color,light:i%5===0?.88:1}));
+        const surfaces=itemMesh(item).map(({v,color},i)=>({ids:v.map(point),color,light:i%5===0?.88:1,held:item.kind,hand:side}));
         parts.push({points:pts,surfaces,drapedCloth:true});
       }
     }
@@ -376,6 +383,13 @@ export function makeKnight(source,{walking=false,frame=0,talking=false,crouch=0,
     if(a.hd===1||a.hd===santaHatStyle){
       const tuck=a.hd===santaHatStyle?hairUnderSantaHat(head,fit):hairUnderCap(head,fit);
       for(let i=hairStart;i<parts.length;i++)parts[i].transform=tuck;
+      if(a.hs)for(const side of [-1,1]){
+        const buzz=a.body===1&&a.hs===7,long=a.body===2||[1,5,11,12,13,18,19].includes(a.hs);
+        const end=buzz?0:long?1.29:.56,temple=buzz?.61:long?1.23:.98;
+        put(side*6.18,head+2.34-end*.39,-1.04,temple,1.35+end,5.37,buzz?shade(hairBottom,.82):hairBottom);
+        put(side*6.32,head+2.27-end*.61,1.64,.55+temple*.25,.72+end*.84,2.12,shade(hairBottom,.80));
+        if(!buzz)put(side*6.67,head+1.95-end*.73,.36,.18,.58+end*.51,2.76,shade(hairTop,1.16));
+      }
     }
     headwearMesh(a.hd,a.yc??accessoryDefaultColor("hd",a.hd),{head,fit,put,plate,mesh,tiePoints});
   }
@@ -392,7 +406,7 @@ export function projectKnight(boxes,yaw,tilt=.20,svg=true){
     const area=(p[1][0]-p[0][0])*(p[2][1]-p[0][1])-(p[1][1]-p[0][1])*(p[2][0]-p[0][0]);
     if(Math.abs(area)<=.002||area<0&&!draped)return;
     if(area<0){ids=[...ids].reverse();p=p.reverse();light*=.82;}
-    output.push({key,depth:p.reduce((sum,a)=>sum+a[2],0)/p.length,
+    output.push({key,depth:p.reduce((sum,a)=>sum+a[2],0)/p.length,...(b.held?{held:b.held,hand:b.hand}:{}),
       vertices:p,...(svg?{points:p.map(([u,v])=>`${u.toFixed(2)},${v.toFixed(2)}`).join(" ")}:{ }),fill:fabricLight(b.color,light,b.shine??0),
       ...(coords?{texture:b.tex.map,uv:ids.map(i=>coords[i]),light,shine:b.shine??0}:{})});
   }

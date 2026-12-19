@@ -1,8 +1,11 @@
 import { SIZE } from "./island.mjs";
-import { inDeck, nearDeckFaces, STAGE, stageBlocks,stageHeight } from "./stage.mjs";
+import { inDeck, nearDeckFaces, STAGE, stageBlocks,stageHeight,stageObstacles } from "./stage.mjs";
 import { boxColumns,fiestaBlocks,fiestaOccluders,fiestaOccludes,PINATA,PINATA_RADIUS,TREE_FOOT_RADIUS } from "./fiestaCatalog.mjs";
 import { stageExtraBlocks,stageFurniture } from "./banquetCatalog.mjs";
 import { hearthBlocked,hearthColumn,hearthSolid } from "./holidayHearth.mjs";
+import {clearLensFraction,thresholdBlocks} from "./sceneSolids.mjs";
+import {timberHeight} from "./venuePlans.mjs";
+const stagePhysical=[...stageFurniture,...stageObstacles];
 
 export const CAMERA_PLANE = .73;
 export const NEAR = .32;
@@ -42,8 +45,8 @@ export function relativeStep(position, angle, direction) {
 export function roomWalkable(cell) {
   return cell.every((v,i)=>Number.isInteger(v)&&v>=0&&v<SIZE[i]);
 }
-export function canStand(x,y,radius=.19,room="cabin",feet=0,pinataSolid=true,roaming=[]) {
-  if(room==="cabin"&&hearthBlocked(x,y,radius,room)||room==="stage"&&(stageBlocks(x,y,radius)||stageExtraBlocks(x,y,radius)))return false;
+export function canStand(x,y,radius=.19,room="cabin",feet=0,pinataSolid=true,roaming=[],canPerform=true) {
+  if(thresholdBlocks(room,x,y,radius)||room==="cabin"&&hearthBlocked(x,y,radius,room)||room==="stage"&&(stageBlocks(x,y,radius,canPerform)||stageExtraBlocks(x,y,radius)))return false;
   if(room==="cabin" && fiestaBlocks(x,y,radius,feet,pinataSolid)) return false;
   if(roaming.some(o=>Math.hypot(o.point[0]-x,o.point[1]-y)<radius+o.radius))return false;
   for(let gy=Math.floor(y-radius);gy<=Math.floor(y+radius);gy++) {
@@ -64,25 +67,37 @@ const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 export const cleanCameraDistance=(n)=>Number.isFinite(n)
   ?Math.round(clamp(n,MIN_CAMERA_DISTANCE,MAX_CAMERA_DISTANCE)*100)/100:THIRD_PERSON_DISTANCE;
 
-export function followCamera([x,y],heading,room,distance=THIRD_PERSON_DISTANCE,pinataSolid=true){
-  const vx=-Math.cos(heading),vy=-Math.sin(heading);
-  // Sweep horizontally at camera height. Short piles don't push the lens.
-  let safe=Math.min(cleanCameraDistance(distance),wallHit(x,y,vx,vy).distance-.075);
-  const fireplace=room==="cabin"?hearthColumn(x,y,vx,vy,room,safe):null;
-  if(fireplace&&hearthSolid(fireplace,1.70))safe=Math.min(safe,fireplace.depth-.10);
-  if(room==="cabin")for(const [p,r] of [[CABIN_TREE,CABIN_TREE_SIZE.trunkClearance],...(pinataSolid?[[PINATA,PINATA_RADIUS]]:[])]){
-    const dx=p[0]-x,dy=p[1]-y;
-    const along=dx*vx+dy*vy, across=dx*vy-dy*vx;
-    const radius=r+.04;
-    if(along>0&&Math.abs(across)<radius){
-      safe=Math.min(safe,along-Math.sqrt(radius*radius-across*across)-.025);
-    }
-  }
-  if(room==="stage")for(const o of boxColumns(stageFurniture,x,y,vx,vy,safe)){
-    if(o.z0<1.62&&o.z1>1.62)safe=Math.min(safe,o.start-.074);
-  }
-  safe=Math.max(0,safe);
+export function sweepRoomLens([x,y],[dx,dy],room,height,pinataSolid=true,bodies=[]){
+  const length=Math.hypot(dx,dy);
+  if(length<.0001)return [x,y];
+  const vx=dx/length,vy=dy/length;
+  const max=Math.max(0,Math.min(length,wallHit(x,y,vx,vy).distance-.154));
+  const safe=clearLensFraction([x,y],vx,vy,room,height,max,pinataSolid,bodies);
   return [x+vx*safe,y+vy*safe];
+}
+
+export function followCamera(anchor,heading,room,distance=THIRD_PERSON_DISTANCE,pinataSolid=true,ground,bodies=[]){
+  const reach=cleanCameraDistance(distance);
+  return sweepRoomLens(anchor,[-Math.cos(heading)*reach,-Math.sin(heading)*reach],room,1.62+(ground??(room==="stage"?stageHeight(...anchor):0)),pinataSolid,bodies);
+}
+
+export function duetCamera(player,partner,kind,angle,room,lens,pinataSolid=true,bodies=[]){
+  const target=partner.point,pivot=player.point,eyes=player.heading;
+  const toward=Math.atan2(target[1]-pivot[1],target[0]-pivot[0]);
+  const adjacent=Math.sin(toward-eyes)>=0?1:-1;
+  const hug=kind==="hug";
+  let best=null;
+  for(const off of hug?[0,.57,-.57,1.15,-1.15,1.65,-1.65]:[0,-adjacent*.50,adjacent*.48,-adjacent*.99,adjacent*.97,1.5,-1.5]){
+    const a=(hug?toward:eyes)+off,reach=hug?.79:.74;
+    const p=sweepRoomLens(pivot,[-Math.cos(a)*reach,-Math.sin(a)*reach],room,lens,pinataSolid,bodies);
+    const aim=Math.atan2(target[1]-p[1],target[0]-p[0]);
+    const shift=hug?0:adjacent*.29;
+    const view=aim-shift,depth=(target[0]-p[0])*Math.cos(view)+(target[1]-p[1])*Math.sin(view);
+    if(depth<.345)continue;
+    const cost=Math.abs(depth-(hug?.87:.69))*.56+Math.abs(off)*.097;
+    if(!best||cost<best.cost)best={camera:p,angle:view,cost};
+  }
+  return best??{camera:pivot,angle:hug?toward:angle};
 }
 
 export function thirdPersonFrame(distance,ground,pitch,height,aspectScale=1){
@@ -106,20 +121,18 @@ export function localAvatarProjection(anchor,camera,angle,{eye,horizon,focal,pla
     width:unit*1.43*.62/width,opacity:alpha*alpha*(3-2*alpha)};
 }
 
-export function billboardVisibility(sprite,camera,angle,{eye,horizon,focal,plane},height,room,pinataSolid=true,roaming=[]){
+export function billboardVisibility(sprite,camera,angle,{eye,horizon,focal,plane},height,room,pinataSolid=true){
   // Clip only where foreground geometry is closer than the avatar's plane.
   // This lets props cover the legs from behind without lifting the sprite.
   const cols=32,rows=44,fx=Math.cos(angle),fy=Math.sin(angle),limit=sprite.depth-.025;
   const top=sprite.feet-sprite.height*height, left=sprite.center-sprite.width/2;
   let path="", hidden=0;
-  const hostBoxes=roaming.map(({point:[x,y],radius})=>({x0:x-radius*.62,x1:x+radius*.62,y0:y-radius*.62,y1:y+radius*.62,z0:0,z1:.794}));
   const visible=(sx,sy)=>{
     const lateral=(2*sx-1)*plane, dx=fx-fy*lateral,dy=fy+fx*lateral;
     const hit=wallHit(...camera,dx,dy);
     const wall=hit.distance<limit;
-    const furniture=room==="cabin"?[...fiestaOccluders(...camera,dx,dy,Math.min(limit,hit.distance),pinataSolid),
-      ...boxColumns(hostBoxes,...camera,dx,dy,Math.min(limit,hit.distance))]:
-      boxColumns(stageFurniture,...camera,dx,dy,Math.min(limit,hit.distance));
+    const furniture=room==="cabin"?fiestaOccluders(...camera,dx,dy,Math.min(limit,hit.distance),pinataSolid):
+      boxColumns(stagePhysical,...camera,dx,dy,Math.min(limit,hit.distance));
     const faces=room==="stage"?nearDeckFaces(...camera,dx,dy,limit):null;
     const hearth=room==="cabin"?hearthColumn(...camera,dx,dy,room,Math.min(limit,hit.distance)):null;
     return (row)=>{
@@ -159,11 +172,12 @@ export function billboardVisibility(sprite,camera,angle,{eye,horizon,focal,plane
   return { path:hidden?path:null, shadow:visible(sprite.center,sprite.floor)() };
 }
 
-export function slidePosition([x,y], dx,dy, room="cabin",feet=0,pinataSolid=true,roaming=[]) {
+export function slidePosition([x,y], dx,dy, room="cabin",feet=0,pinataSolid=true,roaming=[],canPerform=true) {
   // Substeps avoid stepping through a prop at low refresh rates.
   const count=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.09));
   for(let i=0;i<count;i++) {
-    const climb=(a,b)=>room!=="stage"||Math.abs(stageHeight(a,b)-stageHeight(x,y))<.21;
+    const floor=room==="stage"?stageHeight:timberHeight;
+    const climb=(a,b)=>Math.abs(floor(a,b)-floor(x,y))<.21||room==="cabin"&&feet>=floor(a,b)-.012;
     const clear=(a,b)=>{
       let solid=pinataSolid;
       if(solid&&room==="cabin"){
@@ -173,7 +187,7 @@ export function slidePosition([x,y], dx,dy, room="cabin",feet=0,pinataSolid=true
       }
       if(roaming.some(o=>{const was=Math.hypot(x-o.point[0],y-o.point[1]),next=Math.hypot(a-o.point[0],b-o.point[1]);
         return next<o.radius+.19&&next<=was+.00001||next<o.radius+.19&&was>=o.radius+.19;}))return false;
-      return canStand(a,b,.19,room,feet,solid)&&climb(a,b);
+      return canStand(a,b,.19,room,feet,solid,[],canPerform)&&climb(a,b);
     };
     if(clear(x+dx/count,y)) x+=dx/count;
     if(clear(x,y+dy/count)) y+=dy/count;

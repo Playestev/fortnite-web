@@ -1,0 +1,111 @@
+"use client";
+
+import { memo,useEffect,useRef,useState } from "react";
+import { MAX_ITEMS,edible,itemStyle,shareable } from "./fiestaCatalog.mjs";
+import { drawFiestaHeld,drawFiestaItem } from "./fiestaRaster.mjs";
+import { fiestaAnswer,guideTopics } from "./fiestaGuide.mjs";
+import styles from "./fiesta.module.css";
+
+export function BackpackIcon(){return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 6V4.7C8 3.8 9 3 10 3h4c1 0 2 .8 2 1.7V6M6 21h12c1 0 2-1 2-2v-8.2C20 8 17.9 6 15.2 6H8.8C6.1 6 4 8 4 10.8V19c0 1 1 2 2 2Z"/><rect x="7" y="13" width="10" height="5" rx="1.6"/><path d="M7 10h10m-2 3v2"/></svg>;}
+
+export const FiestaItem=memo(function FiestaItem({item,size=60,className,angle=0,grip=false}){
+  const canvas=useRef(null),kind=item?.kind,style=item?.style,bites=item?.bites;
+  useEffect(()=>{
+    const ctx=canvas.current?.getContext("2d");if(ctx&&kind)(grip?drawFiestaHeld:drawFiestaItem)(ctx,{kind,style,bites},angle);
+  },[kind,style,bites,angle,size,grip]);
+  return <canvas ref={canvas} width={size} height={size} className={className} data-stick={grip&&kind==="stick"||undefined} aria-hidden="true"/>;
+});
+
+const notes={
+  setup:["Falta instalar el SQL de la fiesta.","Install the Fiesta SQL migration first."],
+  network:["No se pudo conectar. Inténtalo de nuevo.","Connection failed. Try again."],
+  not_here:["Esta actividad está en la cabaña.","This activity is in the cabin."],
+  not_allowed:["Vuelve a entrar a la cabaña.","Re-enter the cabin."],
+  full:["Tu mochila está llena.","Your backpack is full."],
+  target_full:["La mochila de esa persona está llena.","Their backpack is full."],
+  too_far:["Acércate un poco más.","Move a little closer."],
+  invalid_target:["Esa persona ya no está cerca.","That player is no longer nearby."],
+  missing_item:["El objeto ya no está en tu mochila.","The item is no longer in your backpack."],
+  already_taken:["Ese dulce ya no está disponible.","That candy is no longer available."],
+  already_broken:["La piñata se está preparando de nuevo.","The piñata is being reset."],
+  needs_stick:["Toma un palo del bote.","Take a stick from the bucket."],
+  wait:["Un momento…","One moment…"],
+  picked:["Guardado en tu mochila.","Added to your backpack."],
+  given:["Entregado.","Delivered."],
+  discarded:["Objeto tirado.","Item discarded."],
+  ate:["¡Qué rico!","Delicious!"],
+  broke:["¡Cayeron dulces!","Candy dropped!"],
+};
+export const fiestaNote=(code,t)=>notes[code]?t(...notes[code]):"";
+const itemName=(item,t)=>{const a=itemStyle(item);return a?t(a.es,a.en):t("Objeto","Item");};
+export const fiestaActionLabel=(a,t)=>({stick:t("Tomar palo","Take a stick"),gift:t("Recoger regalo","Pick up a present"),
+  tree:t("Recoger del árbol","Collect from the tree"),hit:t("Golpear piñata","Hit the piñata"),needsStick:t("Consigue un palo","Find a stick"),
+  candy:t("Recoger dulce","Pick up candy"),host:t("Hablar con ","Talk to ")+(a?.host?.name??"Nico")})[a?.id]??"";
+
+function Panel({title,label=title,close,children}){
+  const html=useRef(null),heading=useRef(null);
+  useEffect(()=>{
+    const dialog=html.current;if(!dialog)return;
+    if(!dialog.open&&typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+    heading.current?.focus({preventScroll:true});
+    return ()=>{if(dialog.open)dialog.close?.();};
+  },[]);
+  return <dialog ref={html} className={styles.dialog} aria-label={label} onCancel={e=>e.preventDefault()}>
+    <header className={styles.heading}><strong ref={heading} tabIndex={-1}>{title}</strong><button type="button" className={styles.close} onClick={close} aria-label="Cerrar / Close">×</button></header>
+    {children}
+  </dialog>;
+}
+
+export function FiestaBag({game,selected,choose,receivers,close,t,startGiving=false,eat}){
+  const item=game.items.find(x=>x.id===selected),[to,setTo]=useState(""),[giving,setGiving]=useState(startGiving);
+  const receiver=receivers.some(p=>p.user_id===to)?to:receivers[0]?.user_id??"";
+  return <Panel title={<><BackpackIcon/>{t("Mochila","Backpack")} <small>{game.items.length}/{MAX_ITEMS}</small></>} label={t("Mochila","Backpack")} close={close}>
+    <div className={styles.slots} aria-label={t("Objetos","Items")}>
+      {Array.from({length:MAX_ITEMS},(_,i)=>{
+        const slot=game.items[i];if(!slot)return <span key={`empty-${i}`} className={styles.slot} aria-hidden="true"/>;
+        const name=itemName(slot,t);
+        return <button key={slot.id} type="button" className={styles.slot} aria-pressed={selected===slot.id} title={name}
+          aria-label={name} onClick={()=>{choose(selected===slot.id?"":slot.id);setGiving(false);game.clearMessage();}}><FiestaItem item={slot}/></button>;
+      })}
+    </div>
+    <div className={styles.itemLine}><strong>{item?itemName(item,t):t("Sin objeto equipado","No item equipped")}{edible(item)&&<small className={styles.bites}>{item.bites}/3 {t("mordidas","bites")}</small>}</strong>
+      {item&&<div className={styles.tools}>
+        {edible(item)&&<button type="button" disabled={game.busy} onClick={()=>void eat(item,true)}>{t("Comer","Eat")}</button>}
+        {shareable(item)&&<button type="button" disabled={game.busy} onClick={()=>setGiving(v=>!v)}>{t("Dar","Give")}</button>}
+        <button type="button" disabled={game.busy} onClick={()=>void game.act("discard",{item:item.id})}>{t("Tirar","Discard")}</button>
+      </div>}
+    </div>
+    {giving&&shareable(item)&&!receivers.length&&<p className={styles.message}>{t("Acércate a alguien para darle el objeto.","Move closer to someone to give them the item.")}</p>}
+    {giving&&shareable(item)&&Boolean(receivers.length)&&<form className={styles.share} onSubmit={e=>{
+      e.preventDefault();if(receiver)void game.act("give",{item:item.id,to:receiver}).then(r=>{if(r?.status==="given")setGiving(false);});
+    }}>
+      <label><span>{t("Jugador cercano","Nearby player")}</span><select value={receiver} onChange={e=>setTo(e.currentTarget.value)}>
+        {receivers.map(p=><option key={p.user_id} value={p.user_id}>{p.nickname}</option>)}
+      </select></label><button type="submit" disabled={game.busy||!receiver}>{t("Entregar","Give item")}</button>
+    </form>}
+    <p className={styles.message} role="status">{fiestaNote(game.status,t)||(!game.ready?t("Cargando mochila…","Loading backpack…"):"")}</p>
+  </Panel>;
+}
+
+export function FiestaHost({host,english,close,t}){
+  const [draft,setDraft]=useState(""),[answers,setAnswers]=useState([]),last=useRef(null);
+  useEffect(()=>{last.current?.scrollIntoView({block:"nearest"});},[answers]);
+  function ask(question){
+    const q=question.trim();if(!q)return;
+    setAnswers(old=>[...old.slice(-7),{question:q,answer:fiestaAnswer(q,english,host)}]);setDraft("");
+  }
+  const title=`${host?.name??"Nico"} · ${host?.id==="clara"?t("Anfitriona","Host"):t("Anfitrión","Host")}`;
+  return <Panel title={title} close={close}>
+    <div className={styles.answers} role="log" aria-live="polite">
+      <p>{t("¡Bienvenido! Pregúntame lo que necesites sobre la posada.","Welcome! Ask me anything about the Posada.")}</p>
+      {answers.map((a,i)=><div key={i} className={styles.exchange}><span>{a.question}</span><p>{a.answer}</p></div>)}
+      <span ref={last}/>
+    </div>
+    <div className={styles.chips}>{guideTopics.slice(0,5).map(topic=><button key={topic.es} type="button" onClick={()=>ask(t(topic.es,topic.en))}>{t(topic.es,topic.en)}</button>)}</div>
+    <form className={styles.ask} onSubmit={e=>{e.preventDefault();ask(draft);}}>
+      <input aria-label={t("Tu pregunta","Your question")} placeholder={t("Escribe tu pregunta…","Type your question…")} maxLength={220}
+        value={draft} onChange={e=>setDraft(e.currentTarget.value)}/>
+      <button type="submit" disabled={!draft.trim()}>{t("Preguntar","Ask")}</button>
+    </form>
+  </Panel>;
+}

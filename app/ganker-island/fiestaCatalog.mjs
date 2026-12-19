@@ -1,26 +1,28 @@
 import { banquetItem,stageStations } from "./banquetCatalog.mjs";
+import { DISCORD_POINT } from "./venuePlans.mjs";
 
 // These coordinates also define server-side reach in the Fiesta migration.
 export const PINATA=[12.22,2.34],STICKS=[12.92,3.40],GIFT_PILE=[12.58,6.43],GIFT_CORNER=[12.32,7.90];
 export const TREE=[7,4.5],HOST=[2.82,5.82];
+export const HEARTH_PICK=[.96,4.55];
 export const TREE_FOOT_RADIUS=1.36;
 export const PINATA_RADIUS=.43,PINATA_SCALE=.57,PINATA_BASE=.32,PINATA_TOP=1.73,PINATA_BODY_MS=1000;
 export const HOST_LOOK=Object.freeze({wardrobe:2,body:1,h:108,hs:6,b:4,bc:"#e5dfd2",sk:"#c68a61",fs:3,holiday:"msa",hd:10,yc:"#a91c34"});
 export const STICK={kind:"stick",style:0};
 export const STICK_COLORS=["#322447","#a53883","#ee5a72","#efa54b","#f1d15d","#389dbc","#327ba4","#417553"];
 export const MAX_ITEMS=24,PINATA_HITS=9,RESET_SECONDS=20;
-export const ITEM_KINDS=new Set(["stick","gift","ornament","sweet","cane","food","ice","mic"]);
+export const ITEM_KINDS=new Set(["stick","gift","ornament","sweet","cane","food","ice","mic","sparkler"]);
 export const DROP_POINTS=Object.freeze([
   [11.03,2.16],[11.30,1.54],[11.79,1.22],[12.42,1.07],[12.88,1.41],[13.45,1.80],
   [13.40,2.43],[12.95,2.76],[12.43,3.00],[11.86,3.31],[11.28,3.26],[10.83,2.79],
 ]);
 export const PAINTINGS=Object.freeze([
-  {es:"Moño escocés",en:"Tartan ribbon",x:2.18,y:.075,z:1.73,yaw:Math.PI},
-  {es:"Pino de Navidad",en:"Christmas pine",x:4.12,y:.075,z:1.79,yaw:Math.PI},
-  {es:"Una esfera nevada",en:"An ornament in the snow",x:9.80,y:.075,z:1.75,yaw:Math.PI},
-  {es:"Regalos de la posada",en:"Posada gifts",x:3.35,y:8.925,z:1.70,yaw:0},
-  {es:"Corona de invierno",en:"Winter wreath",x:5.28,y:8.925,z:1.76,yaw:0},
-  {es:"El trineo de Navidad",en:"The Christmas sleigh",x:10.40,y:8.925,z:1.72,yaw:0},
+  {es:"Moño escocés",en:"Tartan ribbon",x:2.55,y:.075,z:1.49,yaw:Math.PI},
+  {es:"Pino de Navidad",en:"Christmas pine",x:4.39,y:.075,z:1.49,yaw:Math.PI},
+  {es:"Una esfera nevada",en:"An ornament in the snow",x:10.04,y:.075,z:1.49,yaw:Math.PI},
+  {es:"Regalos de la posada",en:"Posada gifts",x:3.40,y:8.925,z:1.49,yaw:0},
+  {es:"Corona de invierno",en:"Winter wreath",x:5.03,y:8.925,z:1.49,yaw:0},
+  {es:"El trineo de Navidad",en:"The Christmas sleigh",x:10.08,y:8.925,z:1.49,yaw:0},
 ]);
 export const ATLAS="/ganker-island/fiesta/cuadros-posada.webp";
 export const STAGE_SCREEN="/ganker-island/fiesta/pantalla-invierno.webp";
@@ -74,7 +76,7 @@ export const TREATS=Object.freeze([
 ]);
 export const DROPPABLE_STYLES=[6,7,8,9,10,11,12,13,14,15,16,17,18,19];
 export const dropStyle=(round,n)=>DROPPABLE_STYLES[(round+3*n)%DROPPABLE_STYLES.length];
-export const itemStyle=(item)=>banquetItem(item)??(item?.kind==="mic"?{es:"Micrófono",en:"Microphone"}:item?.kind==="gift"?GIFTS[item.style]:item?.kind==="stick"
+export const itemStyle=(item)=>banquetItem(item)??(item?.kind==="sparkler"?{es:"Luz de bengala",en:"Sparkler"}:item?.kind==="mic"?{es:"Micrófono",en:"Microphone"}:item?.kind==="gift"?GIFTS[item.style]:item?.kind==="stick"
   ?{es:"Palo de piñata",en:"Piñata stick",base:"#384a79",highlight:"#efae49"}:TREATS[item?.style]);
 export const edible=item=>item?.kind==="sweet"||item?.kind==="cane"||item?.kind==="food"||item?.kind==="ice";
 export const drinkable=item=>Boolean(banquetItem(item)?.drink);
@@ -107,7 +109,7 @@ export function nearbyFiesta({point,angle,held,items,pinata,room,now,hosts=[{id:
     choices.push({id,d,p,score:d+(1-direction)*.52-priority,...extra});
   };
   if(room==="stage"){
-    for(const {id,p,range,z} of stageStations)if(id!=="photo"||point[0]<13.75)near(id==="mic"&&items.some(i=>i.kind==="mic")?"returnMic":id,p,range,.18,{z});
+    for(const {id,p,range,z} of stageStations)if(id!=="photo"||point[0]<12.56)near(id==="mic"&&items.some(i=>i.kind==="mic")?"returnMic":id,p,range,.18,{z});
     return choices.sort((a,b)=>a.score-b.score)[0]??null;
   }
   if(room!=="cabin")return null;
@@ -121,6 +123,8 @@ export function nearbyFiesta({point,angle,held,items,pinata,room,now,hosts=[{id:
   near("gift",GIFT_PILE,2.18,.17,{z:1.05});
   near("gift",GIFT_CORNER,2.18,.17,{z:1.35});
   near("tree",TREE,2.22,.15,{z:1.24});
+  near("sparkler",HEARTH_PICK,1.27,.15,{z:.82});
+  near("discord",DISCORD_POINT,1.27,.23,{z:1.70});
   hosts.forEach(host=>near("host",host.point,1.50,.14,{host,z:1.02}));
   return choices.sort((a,b)=>a.score-b.score)[0]??null;
 }

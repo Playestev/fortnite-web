@@ -1,18 +1,20 @@
 export const touchIds=Object.freeze(["pad","jump","crouch","run","interact"]);
 export const defaultTouchLayout=Object.freeze({
-  portrait:Object.freeze({pad:[0,1],jump:[1,1],crouch:[.70,1],run:[1,.20],interact:[.70,.20]}),
-  landscape:Object.freeze({pad:[0,1],jump:[1,1],crouch:[.76,1],run:[1,.26],interact:[.76,.26]}),
+  portrait:Object.freeze({pad:[0,1],jump:[1,1],crouch:[.70,1],run:[1,.20],interact:[.70,.20],padScale:1}),
+  landscape:Object.freeze({pad:[0,1],jump:[1,1],crouch:[.76,1],run:[1,.26],interact:[.76,.26],padScale:1}),
 });
 export const neutralStick=Object.freeze([0,0]);
 const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
 const unit=(n)=>clamp(n,0,1);
+export const cleanPadScale=value=>Number.isFinite(value)?Math.round(clamp(value,.65,1.50)*100)/100:1;
 
 export function cleanTouchLayout(input){
-  return Object.fromEntries(["portrait","landscape"].map(orientation=>[orientation,
-    Object.fromEntries(touchIds.map(id=>{
+  return Object.fromEntries(["portrait","landscape"].map(orientation=>[orientation,{
+    ...Object.fromEntries(touchIds.map(id=>{
       const point=input?.[orientation]?.[id], defaults=defaultTouchLayout[orientation][id];
       return [id,defaults.map((fallback,i)=>Array.isArray(point)&&Number.isFinite(point[i])?unit(point[i]):fallback)];
-    }))]));
+    })),padScale:cleanPadScale(input?.[orientation]?.padScale),
+  }]));
 }
 
 export function placeTouchControl(x,y,area,control){

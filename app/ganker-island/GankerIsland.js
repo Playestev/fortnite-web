@@ -7,7 +7,8 @@ import AvatarEditor from "./AvatarEditor";
 import IslandStart from "./IslandStart";
 import PosadaWelcome from "./PosadaWelcome";
 import RoomChat from "./RoomChat";
-import { cleanWardrobe, defaultWardrobe, wardrobeForRoom } from "./wardrobe.mjs";
+import { wardrobeForRoom } from "./wardrobe.mjs";
+import useIslandWardrobe from "./useIslandWardrobe";
 import { bindingsKey,cameraKey,cleanIslandUI,defaultControls,defaultIslandUI,islandText,readIslandSettings,uiSettingsKey } from "./islandSettings.mjs";
 import { cameraMode } from "./islandMotion.mjs";
 import PerspectiveRoom from "./PerspectiveRoom";
@@ -18,12 +19,14 @@ import useIslandDuets from "./useIslandDuets";
 import { packIslandMotion,readDuetSignal } from "./islandEmotes.mjs";
 import {EXIT_AFTER,idleStage,LEGACY_TIMEOUT,mergeRoster,missingIslandRPC,playerInRoom,playerIdle,ROOM_CAPACITY,ROOM_HEARTBEAT,roomFull,useRoomSnapshots} from "./islandPresence.mjs";
 import {clearGameLease,gameLeaveFinished,getIslandBrowser,islandStorage,keepaliveGameLeave,recoverClosedGame,trackGameWindow,updateGameLease} from "./islandSession.mjs";
-import { appendIslandChat,chatWait } from "./islandChat.mjs";
+import { appendIslandChat,chatMessageKey,chatWait,cleanChatColor } from "./islandChat.mjs";
 import { islandThemeVars } from "./islandTheme.mjs";
+import { timberHeight } from "./venuePlans.mjs";
 import styles from "./island.module.css";
 
 const CABIN_ENTRANCE = [7, 7];
 const MOTION_MS=132;
+const publicLook=(look,facing,color)=>({...wardrobeForRoom(look,facing,23),cn:cleanChatColor(color)});
 
 async function queryWithin(query,ms=5600){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);
@@ -59,8 +62,6 @@ export default function GankerIsland({playWindow=false}) {
   const pendingEntry=useRef(null),joinKey=useRef(null),browserKey=useRef(null);
   const gameWindowLock=useRef(null),closeSession=useRef(null);
   const [editing,setEditing]=useState(false);
-  const [avatar,setAvatar]=useState(defaultWardrobe);
-  const avatarLive=useRef(defaultWardrobe);
   const [room, setRoom] = useState("cabin");
   const [hand,setHand]=useState({owner:null,item:""});
   const [changing, setChanging] = useState(false);
@@ -92,14 +93,14 @@ export default function GankerIsland({playWindow=false}) {
   useEffect(()=>{if(!entered)setHand(old=>old.item?{owner:null,item:""}:old);},[entered]);
   const playingRoute=playWindow||inlinePlay;
   const showPosada=playingRoute&&Boolean(myId)&&!entered;
-  const avatarKey="gkg-island-avatar-v1:"+(myId??"guest");
+  const {avatar,avatarKey,avatarLive,save:storeAvatar,syncStatus,waitForWardrobe}=useIslandWardrobe(supabase,myId);
   const discord = process.env.NEXT_PUBLIC_GANKER_ISLAND_DISCORD_URL;
   const [ui,setUI]=useState(defaultIslandUI);
   const currentUI=useRef(defaultIslandUI);
   const [mode,setMode]=useState("third");
   const [bindings,setBindings]=useState(defaultControls);
   const {play,greet}=useIslandAudio(ui);
-  const {surface,display,toggleDisplay,enterDisplay,exitDisplay}=useIslandDisplay();
+  const {surface,display,toggleDisplay,enterDisplay,exitDisplay,toggleLandscape,rotation}=useIslandDisplay();
   const t=islandText(ui.language);
   const releaseGame=useCallback(async(currentVisit,ms=2400)=>{
     const {data,error}=await queryWithin(supabase.rpc("ganker_island_visit",{p_action:"leave",p_visit:currentVisit}),ms);
@@ -155,6 +156,7 @@ export default function GankerIsland({playWindow=false}) {
     try{storage=window.localStorage;}catch{}
     const read=()=>{
       const saved=readIslandSettings(storage,myId);
+      if(saved.ui.chatColor!==currentUI.current.chatColor)dirty.current=true;
       currentUI.current=saved.ui;
       setUI(saved.ui);setMode(saved.camera);setBindings(saved.bindings);
     };
@@ -168,6 +170,7 @@ export default function GankerIsland({playWindow=false}) {
   const updateUI=useCallback((patch)=>{
     const previous=currentUI.current;
     const next=cleanIslandUI({...previous,...(typeof patch==="function"?patch(previous):patch)});
+    if(next.chatColor!==previous.chatColor)dirty.current=true;
     currentUI.current=next;
     setUI(next);
     try{localStorage.setItem(uiSettingsKey,JSON.stringify(next));}catch{}
@@ -223,19 +226,10 @@ export default function GankerIsland({playWindow=false}) {
     setChatFeedback(null);setMutedUntil(0);
   }, [myId]);
   useEffect(()=>()=>{gameWindowLock.current?.();gameWindowLock.current=null;},[]);
-  useEffect(()=>{
-    try{
-      const saved=localStorage.getItem(avatarKey)??localStorage.getItem("gkg-island-avatar-v1:guest");
-      avatarLive.current=cleanWardrobe(JSON.parse(saved));
-    }catch{avatarLive.current=defaultWardrobe;}
-    setAvatar(avatarLive.current);
-  },[avatarKey]);
+  useEffect(()=>{if(entered)dirty.current=true;},[entered,avatar]);
   function saveAvatar(next){
-    const clean=cleanWardrobe(next);
-    avatarLive.current=clean;
-    setAvatar(clean);
+    storeAvatar(next);
     if(entered)dirty.current=true;
-    try{localStorage.setItem(avatarKey,JSON.stringify(clean));}catch{}
     setEditing(false);
   }
 
@@ -243,7 +237,7 @@ export default function GankerIsland({playWindow=false}) {
     const currentVisit=visit.current;
     if (!entered || !myId || !currentVisit) return;
     let active=true,busy=false,pulsing=false,reading=false,live=false,firstStatus=true,beat=0,lastPoll=0,sentLook="",fails=0,updateFrame=0;
-    let channel=null,sampled=false,connectedAt=0,lastMotion=0,lastAction="";
+    let channel=null,sampled=false,connectedAt=0,lastMotion=0,lastAction="",ticketColumn=true;
     setSampledRoom(false);
     setConnected(false);
     const receipts=new Map(),queued=new Map();
@@ -263,9 +257,9 @@ export default function GankerIsland({playWindow=false}) {
       if(newDuetCue)social.refresh();
       if(chatServer.current){
         const incoming = valid.filter(row=>row.message_at&&Date.now()+offset.current-Date.parse(row.message_at)<LEGACY_TIMEOUT&&
-          chatCues.get(row.user_id)!==row.message_at);
+          chatCues.get(row.user_id)!==chatMessageKey(row));
         if(incoming.length){
-          for(const row of incoming)chatCues.set(row.user_id,row.message_at);
+          for(const row of incoming)chatCues.set(row.user_id,chatMessageKey(row));
           setChat(prev=>appendIslandChat(prev,incoming));
           setChatFeedback(prev=>prev?.kind==="streak"&&incoming.some(row=>row.user_id!==myId&&Date.parse(row.message_at)>=prev.since)?null:prev);
         }
@@ -277,10 +271,15 @@ export default function GankerIsland({playWindow=false}) {
       reading=true;lastPoll=at;
       try{
         const serverTime=at+offset.current;
-        const {data,error}=await queryWithin(supabase.from("ganker_island_players")
-          .select("user_id,x,y,room,nickname,look,motion,activity_at,last_seen,in_room,message,message_at")
+        const columns="user_id,x,y,room,nickname,look,motion,activity_at,last_seen,in_room,message,message_at,message_nonce";
+        const roster=()=>queryWithin(supabase.from("ganker_island_players")
+          .select(columns+(ticketColumn?",ticket_number":""))
           .eq("room",room).eq("in_room",true).gt("last_seen",new Date(serverTime-EXIT_AFTER).toISOString())
           .order("last_seen",{ascending:false}).limit(ROOM_CAPACITY));
+        let {data,error}=await roster();
+        if(ticketColumn&&["42703","PGRST204"].includes(error?.code)&&/ticket_number/.test(error?.message??"")){
+          ticketColumn=false;({data,error}=await roster());
+        }
         if(error)throw error;
         if(!active)return;
         const present=(data??[]).filter(row=>playerInRoom(row,room,serverTime));
@@ -363,7 +362,7 @@ export default function GankerIsland({playWindow=false}) {
       if(!force&&now-lastMotion<(sampled&&action===lastAction?1050:MOTION_MS))return;
       lastMotion=now;
       busy=true;dirty.current=false;
-      const [x,y]=pos.current,look=wardrobeForRoom(avatarLive.current,facing.current),encoded=JSON.stringify(look);
+      const [x,y]=pos.current,look=publicLook(avatarLive.current,facing.current,currentUI.current.chatColor),encoded=JSON.stringify(look);
       try{
         const packet={x,y,motion:motion.current,...(encoded!==sentLook?{look}:{})};
         motionFlight=queryWithin(supabase.from("ganker_island_players").update(packet).eq("user_id",myId).eq("room",room).eq("visit_id",currentVisit),4300);
@@ -461,9 +460,10 @@ export default function GankerIsland({playWindow=false}) {
       if(pendingEntry.current!==attempt)return;
       const storage=islandStorage();
       await recoverClosedGame(storage,navigator.locks,releaseGame);
+      await waitForWardrobe();
       if(pendingEntry.current!==attempt)return;
       joinKey.current??=crypto.randomUUID();
-      const {data,error}=await queryWithin(supabase.rpc("ganker_island_visit",{p_action:"join",p_look:wardrobeForRoom(avatar,270),
+      const {data,error}=await queryWithin(supabase.rpc("ganker_island_visit",{p_action:"join",p_look:publicLook(avatarLive.current,270,currentUI.current.chatColor),
         p_visit:joinKey.current,p_browser:browserKey.current}));
       if(pendingEntry.current!==attempt)return;
       if(error)throw error;
@@ -493,13 +493,14 @@ export default function GankerIsland({playWindow=false}) {
     play("door",true);
     const next=room==="cabin"?"stage":"cabin";
     const [x,y]=next==="stage"?[7,7]:[7,1];
+    const entryFacing=next==="stage"?270:90;
     try{
-      const fresh=packIslandMotion([x+.5,y+.5]);
-      const {data,error}=await queryWithin(supabase.from("ganker_island_players").update({room:next,x,y,look:wardrobeForRoom(avatar,270),motion:fresh})
+      const point=[x+.5,y+.5],fresh=packIslandMotion(point,{jump:next==="cabin"?timberHeight(...point):0});
+      const {data,error}=await queryWithin(supabase.from("ganker_island_players").update({room:next,x,y,look:publicLook(avatarLive.current,entryFacing,currentUI.current.chatColor),motion:fresh})
         .eq("user_id",myId).eq("room",room).eq("visit_id",currentVisit).select().single());
       if(visit.current!==currentVisit)return;
       if(error) throw error;
-      facing.current=270;pos.current=[x,y];motion.current=fresh;dirty.current=true;
+      facing.current=entryFacing;pos.current=[x,y];motion.current=fresh;dirty.current=true;
       setPosition([x,y]);setChat([]);setDraft("");setChatOpen(false);setRoom(next);
       setChatFeedback(null);pendingSend.current=null;setSending(false);
       setPeers((prev)=>({...prev,[myId]:data}));
@@ -514,7 +515,11 @@ export default function GankerIsland({playWindow=false}) {
     const attempt={};
     pendingSend.current=attempt;setSending(true);setChatFeedback(null);
     try{
-      const {data,error}=await supabase.rpc("ganker_island_send_chat",{p_message:message,p_room:room});
+      await flushFiestaMove();
+      if(pendingSend.current!==attempt)return;
+      const sent=await supabase.rpc("ganker_island_send_colored_chat",{p_message:message,p_room:room,p_color:currentUI.current.chatColor});
+      const {data,error}=sent.error&&(sent.error.code==="PGRST202"||sent.error.code==="42883")?
+        await supabase.rpc("ganker_island_send_chat",{p_message:message,p_room:room}):sent;
       if(pendingSend.current!==attempt)return;
       if(error)throw error;
       const now=Date.now(),wait=Math.min(86400,Math.max(0,Number(data?.wait_seconds)||0));
@@ -573,7 +578,7 @@ export default function GankerIsland({playWindow=false}) {
     chatFeedback?.kind==="rate"&&chatFeedback.until>clock?t("Espera un momento antes de enviar otro mensaje.","Wait a moment before sending another message."):
     chatFeedback?.kind==="invalid"?t("Escribe un mensaje de hasta 180 caracteres.","Write a message up to 180 characters."):
     chatFeedback&&!["rate","streak"].includes(chatFeedback.kind)?t("No se pudo enviar. Inténtalo de nuevo.","Couldn't send the message. Try again."):"";
-  const screen={mode:display,toggle:toggleDisplay};
+  const screen={mode:display,toggle:toggleDisplay,landscape:toggleLandscape,rotation};
   const discordLink=discord?.startsWith("https://discord.gg/")||discord?.startsWith("https://discord.com/invite/")?discord:undefined;
   return <main ref={surface} className={`${styles.island} ${playingRoute?styles.playSurface:styles.homeSurface}`} data-display={display}
     data-title-screen={!playingRoute&&!editing||undefined}
@@ -587,7 +592,7 @@ export default function GankerIsland({playWindow=false}) {
           t("Esa partida ya no está activa. Si estás jugando en otra ventana, vuelve a ella.","That game is no longer active. If you're playing in another window, return to it.")}</p>
         <button type="button" onClick={()=>setExitReason("")}>{t("Entendido","OK")}</button>
       </div>}
-      {editing?<AvatarEditor key={avatarKey} look={avatar} accountId={myId} language={ui.language} save={saveAvatar} close={()=>setEditing(false)}/>:
+      {editing?<AvatarEditor key={avatarKey} look={avatar} accountId={myId} supabase={supabase} language={ui.language} save={saveAvatar} close={()=>setEditing(false)}/>:
         <IslandStart key={myId??"guest"} account={account} avatar={avatar} settings={settings} greet={greet}
           onEdit={()=>setEditing(true)} mobile={mobile} onMobilePlay={mobilePlay} music={music}/>}
     </>:showPosada?<PosadaWelcome settings={settings} mobile={mobile} screen={screen} joining={joining} issue={issueText[issue]} onEnter={join} music={music} onReturnHome={returnHome}/>:
@@ -598,15 +603,16 @@ export default function GankerIsland({playWindow=false}) {
           changeRoom={changeRoom} changing={changing} avatar={avatar} turnAvatar={turnAvatar} settings={settings} social={social} supabase={supabase}
           chatOpen={chatOpen} setChatOpen={setChatOpen} chatReady={chatReady} screen={screen} discord={discordLink} connected={connected}
           notice={issueText[issue]} editorOpen={editing} onEditAvatar={()=>setEditing(true)} onReturnHome={returnHome}
-          chatPanel={<RoomChat t={t} open={chatOpen} messages={chatReady?chat:[]} value={draft} onChange={setDraft}
+          chatPanel={<RoomChat t={t} open={chatOpen} messages={chatReady?chat:[]} value={draft} onChange={setDraft} nameColor={ui.chatColor} onNameColor={chatColor=>updateUI({chatColor})}
             onSend={submitChat} pending={sending} notice={chatNotice} muted={muteLeft>0||!chatReady}/>}/>
-        {editing&&<GameAvatarEditor t={t} look={avatar} accountId={myId} language={ui.language} save={saveAvatar} close={()=>setEditing(false)}/>}
+        {editing&&<GameAvatarEditor t={t} look={avatar} accountId={myId} supabase={supabase} language={ui.language} save={saveAvatar} close={()=>setEditing(false)}/>}
       </>:<section className={styles.playGate}>
         <a href="/ganker-island">{t("← Volver al inicio de la isla","← Back to the island home")}</a>
         <h1>Ganker Island</h1>
         {account===undefined?<p role="status">{t("Abriendo la isla…","Opening the island…")}</p>:
           <a href="/login">{t("Inicia sesión para entrar a la posada","Sign in to enter the Posada")}</a>}
       </section>}
+    {syncStatus==="local"&&myId&&!editing&&<p className={styles.playNotice} role="status">{t("El atuendo se guardó en este dispositivo. Se sincronizará al reconectar.","The outfit was saved on this device and will sync when reconnected.")}</p>}
     {display==="expanded"&&<span className={styles.visuallyHidden} role="status">{t("Vista ampliada dentro del navegador.","Expanded view within the browser.")}</span>}
   </main>;
 }

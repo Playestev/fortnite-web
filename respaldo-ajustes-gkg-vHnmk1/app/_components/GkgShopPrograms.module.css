@@ -1,0 +1,26 @@
+.couponEntry {
+  width:100%; min-width:0; box-sizing:border-box; container:couponEntry / inline-size;
+}
+.couponFields {
+  display:grid; grid-template-columns:minmax(0,1fr) max-content; gap:6px;
+  width:100%; min-width:0; align-items:stretch;
+}
+.couponFields > :is(input,button) { min-width:0; max-width:100%; box-sizing:border-box; min-height:40px; }
+.couponFields > input { display:block; width:100%; }
+.couponFields > button { justify-self:stretch; white-space:nowrap; text-align:center; }
+.couponFields :is(input,button):focus-visible { outline:2px solid currentColor; outline-offset:1px; }
+@container couponEntry (max-width:187px) {
+  .couponFields { grid-template-columns:minmax(0,1fr); }
+  .couponFields > button { width:100%; }
+}
+
+.creatorCard { min-width:0; }
+.creatorTabs {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin:11px 0;
+}
+.creatorTabs button { min-width:0; min-height:39px; padding:4px; text-align:center; line-height:1.15; font-size:.72rem; overflow-wrap:anywhere; }
+.creatorTabs button[aria-pressed=true] { color:var(--gkg-coupon-ink,#d5ffe2); background:var(--gkg-coupon-active,#204e3b); border-color:currentColor; }
+.creatorUsers { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(108px,100%),1fr)); gap:6px; }
+.creatorUsers button { min-width:0; min-height:40px; padding:5px; font-size:.77rem; overflow-wrap:anywhere; }
+:global(html[data-gkg-season=christmas]) .creatorCard { --gkg-coupon-ink:#fff1f1; --gkg-coupon-active:#562b46; }
+:global(html[data-gkg-season=newyear]) .creatorCard { --gkg-coupon-ink:#ffedb7; --gkg-coupon-active:#65451b; }

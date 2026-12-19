@@ -2,6 +2,7 @@ import { accessoryDefaultColor } from "./accessories.mjs";
 import { fashionItem,fashionPalette } from "./fashionCatalog.mjs";
 import { shade,wardrobeForRender } from "./wardrobe.mjs";
 import { firstPersonGesture } from "./firstPersonEmote.mjs";
+import { cleanTicket } from "./venuePlans.mjs";
 import { FiestaItem } from "./FiestaUI";
 import { drinkable } from "./fiestaCatalog.mjs";
 import styles from "./island.module.css";
@@ -82,7 +83,7 @@ function PartnerGrip({look,left,opacity}){
   </svg>;
 }
 
-export default function FirstPersonHands({walking,avatar,emote,partner,held=null,reduced=false,laughLabel="¡Ja, ja!"}){
+export default function FirstPersonHands({walking,avatar,emote,partner,held=null,ticket=null,reduced=false,laughLabel="¡Ja, ja!"}){
   const look=handStyle(avatar),gesture=firstPersonGesture(emote,reduced);
   const striking=emote?.id==="pinata",item=striking?{kind:"stick",style:0}:held;
   const eating=emote?.id==="eat",p=emote?.progress??0,stroke=striking?Math.sin(p*Math.PI):0;
@@ -92,9 +93,13 @@ export default function FirstPersonHands({walking,avatar,emote,partner,held=null
     eating?{transform:`translate(${-79*bite}%,${-77*bite}%) rotate(${-(drinkable(item)?35:19)*bite}deg)`}:
     giving?{transform:`translate(${-61*extend}%,${-48*extend}%) rotate(${-10*extend}deg)`}:handTransform(gesture?.right);
   return <div className={styles.firstPersonHands} data-walking={!gesture&&!striking&&!eating&&!giving&&walking||undefined} aria-hidden="true">
-    <svg className={styles.firstLeftHand} style={handTransform(gesture?.left)} viewBox="0 0 50 38" shapeRendering="crispEdges"><Hand look={look}/></svg>
+    {cleanTicket(ticket)?<div className={`${styles.firstLeftHand} ${styles.leftWithTicket}`} style={handTransform(gesture?.left)}>
+      <FiestaItem item={{kind:"ticket",style:ticket}} size={180} className={fiesta.firstItem} angle={.16} grip/>
+      <svg viewBox="0 0 50 38" shapeRendering="crispEdges"><Hand look={look}/></svg>
+      <svg viewBox="0 0 50 38" shapeRendering="crispEdges" data-grip-fingers="true"><path d="M27 15H34V17H36V20H30V19H27Z" fill={look.warm}/><path d="M28 15H33V17H32V18H28Z" fill={look.highlight}/></svg>
+    </div>:<svg className={styles.firstLeftHand} style={handTransform(gesture?.left)} viewBox="0 0 50 38" shapeRendering="crispEdges"><Hand look={look}/></svg>}
     <div className={styles.firstRightHand} style={motion}>
-      {item&&<FiestaItem item={item} size={134} className={fiesta.firstItem} angle={.16} grip/>}
+      {item&&<FiestaItem item={item} size={174} className={fiesta.firstItem} angle={.16} grip burst={emote?.id==="sparkWave"}/>}
       <svg viewBox="0 0 50 38" shapeRendering="crispEdges"><g transform="translate(50 0) scale(-1 1)"><Hand look={look} right/></g></svg>
       {item&&item.kind!=="stick"&&item.kind!=="gift"&&<svg data-grip-fingers="true" viewBox="0 0 50 38" shapeRendering="crispEdges">
         <path d="M12 13H17V14H20V17H18V19H14V18H11V15H12Z" fill={look.outline}/>

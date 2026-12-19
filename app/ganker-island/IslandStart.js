@@ -13,7 +13,7 @@ export default function IslandStart({account,avatar,settings,greet,onEdit,onMobi
   const timer=useRef(null),settingsButton=useRef(null),gameWindow=useRef(null),restoreFocus=useRef(false);
   const t=islandText(settings.ui.language);
   const musicLabel=music?.playing?t("Pausar música","Pause music"):t("Activar música","Play music");
-  const welcome=t("¡Bienvenido a Ganker Island!","Welcome to Ganker Island!");
+  const welcome=t("¡Bienvenid@ a Ganker Island!","Welcome to Ganker Island!");
   useEffect(()=>{
     timer.current=setTimeout(()=>setWaving(false),2400);
     return ()=>clearTimeout(timer.current);
@@ -24,7 +24,7 @@ export default function IslandStart({account,avatar,settings,greet,onEdit,onMobi
     clearTimeout(timer.current);
     setWaving(true);
     timer.current=setTimeout(()=>setWaving(false),2500);
-    greet(welcome);
+    greet(t("¡Te damos la bienvenida a Ganker Island!","Welcome to Ganker Island!"));
   }
   function closeMenu(){
     restoreFocus.current=true;

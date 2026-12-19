@@ -1,0 +1,88 @@
+import { useEffect,useRef,useState } from "react";
+import IslandSettings from "./IslandSettings";
+import KnightAvatar from "./KnightAvatar";
+import WinterScenery from "./WinterScenery";
+import { islandText } from "./islandSettings.mjs";
+import styles from "./island.module.css";
+
+const welcomeLook={wardrobe:2,body:1,h:100,hs:2,ct:"v",cp:"denim",cf:"sh-canvas",tc:"#385a49",cm:1};
+
+export default function IslandStart({account,avatar,settings,greet,onEdit,onMobilePlay,mobile,music}){
+  const [menu,setMenu]=useState(false),[waving,setWaving]=useState(true);
+  const timer=useRef(null),settingsButton=useRef(null),gameWindow=useRef(null),restoreFocus=useRef(false);
+  const t=islandText(settings.ui.language);
+  const welcome=t("¡Bienvenido a Ganker Island!","Welcome to Ganker Island!");
+  useEffect(()=>{
+    timer.current=setTimeout(()=>setWaving(false),2400);
+    return ()=>clearTimeout(timer.current);
+  },[]);
+  useEffect(()=>{if(!menu&&restoreFocus.current){restoreFocus.current=false;settingsButton.current?.focus({preventScroll:true});}},[menu]);
+
+  function sayHello(){
+    clearTimeout(timer.current);
+    setWaving(true);
+    timer.current=setTimeout(()=>setWaving(false),2500);
+    greet(welcome);
+  }
+  function closeMenu(){
+    restoreFocus.current=true;
+    setMenu(false);
+  }
+  function openGame(event){
+    if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0)return;
+    settings.play("tap",true);
+    event.preventDefault();
+    if(mobile||window.matchMedia("(pointer: coarse)").matches){music?.resume();onMobilePlay();return;}
+    music?.pause();
+    // Tag only the desktop popup so returning to the title can close it.
+    const url=event.currentTarget.href;
+    if(gameWindow.current&&!gameWindow.current.closed){ gameWindow.current.focus();return; }
+    let next;
+    try{next=window.open("about:blank","_blank","popup,width=1080,height=770,resizable=yes");}catch{}
+    if(!next){window.location.assign(url);return;}
+    const popupURL=new URL(url);popupURL.searchParams.set("ventana","1");
+    next.opener=null;
+    next.location.replace(popupURL.href);
+    gameWindow.current=next;
+    next.focus();
+  }
+  return <section className={styles.islandStart} aria-labelledby="island-main-title">
+    <div className={styles.winterStage} inert={menu||undefined}>
+      <WinterScenery snow={settings.ui.snow}/>
+      <div className={styles.winterTitle}>
+        <p>GANKER GAMES</p>
+        <h1 id="island-main-title">Ganker Island</h1>
+        <small>Beta 1</small>
+      </div>
+      <button type="button" className={styles.winterGreeting} aria-label={t("Escuchar o repetir el saludo","Hear or replay the greeting")}
+        aria-describedby="island-welcome-message"
+        onClick={sayHello}>
+        <span id="island-welcome-message" className={styles.winterSpeech}>{welcome}</span>
+        <span className={styles.winterAvatar}>
+          <KnightAvatar look={avatar.body?avatar:welcomeLook} yaw={.10} preview waving={waving} talking={waving}/>
+        </span>
+      </button>
+    </div>
+    <button ref={settingsButton} type="button" className={styles.winterSettingsButton} inert={menu||undefined} onClick={()=>{
+      settings.play("tap",true);setMenu(true);
+    }} aria-expanded={menu} aria-controls={menu?"winter-settings":undefined}>
+      <span aria-hidden="true">⚙</span> <span>{t("Configuración","Settings")}</span>
+    </button>
+    <button type="button" className={styles.winterMusicButton} inert={menu||undefined} aria-pressed={music?.playing} onClick={music?.toggle}>
+      <span aria-hidden="true">♪</span> {music?.playing?t("Pausar música","Pause music"):t("Activar música","Play music")}
+    </button>
+    <div className={styles.winterActions} inert={menu||undefined}>
+      {account===null
+        ?<a className={styles.startLink} href="/login">{t("Iniciar sesión para jugar","Sign in to play")}</a>
+        :account===undefined?<button className={styles.startButton} type="button" disabled>{t("Empezar","Play")}</button>
+          :<a className={styles.startLink} href="/ganker-island/jugar" target="_blank" rel="noopener noreferrer" onClick={openGame}>
+            {t("Empezar","Play")}
+          </a>}
+      <button type="button" className={styles.editAvatarButton} disabled={account===undefined}
+        onClick={()=>{settings.play("tap",true);onEdit();}}>
+        {t("Editar personaje","Edit character")}
+      </button>
+    </div>
+    {menu&&<IslandSettings id="winter-settings" settings={settings} onClose={closeMenu}/>}
+  </section>;
+}

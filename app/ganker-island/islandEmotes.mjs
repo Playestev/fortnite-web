@@ -3,6 +3,7 @@ import { stageHeight } from "./stage.mjs";
 import { angleDelta,strideFrames } from "./islandMotion.mjs";
 import { GIFTS,TREATS } from "./fiestaCatalog.mjs";
 import { banquetItem } from "./banquetCatalog.mjs";
+import { danceEmotes } from "./islandDances.mjs";
 
 export const soloEmotes=Object.freeze([
   {id:"wave",es:"Saludar",en:"Wave",icon:"✋",ms:2200},
@@ -17,7 +18,12 @@ export const pairEmotes=Object.freeze([
   {id:"sidewalk",es:"Caminar abrazados",en:"Arm around a friend",icon:"♧"},
   {id:"hands",es:"Darse la mano",en:"Hold hands",icon:"✦"},
 ]);
-const solo=new Map(soloEmotes.map(item=>[item.id,item]));
+const solo=new Map([...soloEmotes,...danceEmotes].map(item=>[item.id,item]));
+const repeats=new Set([...danceEmotes.map(item=>item.id),"sing"]);
+export const loopingEmote=id=>repeats.has(id);
+solo.set("sing",{id:"sing",ms:4800});
+solo.set("sparkWave",{id:"sparkWave",ms:1180});
+solo.set("ticketGive",{id:"ticketGive",ms:1040});
 solo.set("pinata",{id:"pinata",ms:690}); // A contextual action, not a wheel emote.
 solo.set("eat",{id:"eat",ms:890});
 solo.set("give",{id:"give",ms:1150});
@@ -29,20 +35,21 @@ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 export const validGameId=(id)=>typeof id==="string"&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 const poseToken=value=>typeof value==="string"?value.split("|")[0]:"";
 export const soloName=(value)=>{const id=poseToken(value);return solo.has(id)?id:null;};
-const handKind={a:"stick",g:"gift",o:"ornament",s:"sweet",c:"cane",f:"food",i:"ice",m:"mic"};
+const handKind={a:"stick",g:"gift",o:"ornament",s:"sweet",c:"cane",f:"food",i:"ice",m:"mic",b:"sparkler"};
 function readHand(value){
-  const m=typeof value==="string"?/\|([agoscfim])([0-9a-j])([1-3])$/.exec(value):null;if(!m)return null;
+  const m=typeof value==="string"?/\|([agoscfimb])([0-9a-j])([1-3])$/.exec(value):null;if(!m)return null;
   const kind=handKind[m[1]],style=parseInt(m[2],36);
-  if(kind==="stick"||kind==="mic"?style!==0:kind==="gift"?!GIFTS[style]:kind==="food"||kind==="ice"?!banquetItem({kind,style}):TREATS[style]?.kind!==kind)return null;
+  if(kind==="stick"||kind==="mic"||kind==="sparkler"?style!==0:kind==="gift"?!GIFTS[style]:kind==="food"||kind==="ice"?!banquetItem({kind,style}):TREATS[style]?.kind!==kind)return null;
   return {kind,style,bites:Number(m[3])};
 }
 
 export function emotePose(id,started,now,side=1,leader=false){
   if(!Number.isFinite(started))return null;
-  const elapsed=Math.max(0,now-started);
+  const age=Math.max(0,now-started);
   const item=solo.get(id);
   if(!item&&!pairKinds.has(id))return null;
-  if(item?.ms&&elapsed>=item.ms)return null;
+  if(item?.ms&&age>=item.ms&&!loopingEmote(id))return null;
+  const elapsed=item?.ms&&loopingEmote(id)?age%item.ms:age;
   return {id,elapsed,progress:item?.ms?clamp(elapsed/item.ms,0,1):id==="hug"?clamp(elapsed/3400,0,1):0,side,leader};
 }
 
@@ -63,7 +70,7 @@ export function packIslandMotion(point,{walking=false,running=false,crouch=0,jum
   // values start at 1 so the older zero packets still work as before.
   const phase=Number.isFinite(gait)&&walking?1+Math.round(wrapStride(gait)*100):0;
   const code=Object.keys(handKind).find(k=>handKind[k]===held?.kind);
-  const hint=!paired&&code&&Number.isInteger(held.style)?`|${code}${held.style.toString(36)}${[1,2,3].includes(held.bites)?held.bites:3}`:"";
+  const hint=code&&Number.isInteger(held.style)?`|${code}${held.style.toString(36)}${[1,2,3].includes(held.bites)?held.bites:3}`:"";
   return [Math.round(point[0]*100),Math.round(point[1]*100),walking?1:0,running?1:0,Math.round(clamp(crouch,0,1)*20),
     Math.round(clamp(jump,0,2.65)*100),(paired?poseToken(signal):soloName(emote)??"")+hint,!paired&&solo.has(emote)&&Number.isSafeInteger(started)?started:phase];
 }
@@ -78,10 +85,11 @@ export function islandMotionCommon(player,room,serverOffset=0,pinataSolid=true){
   const point=valid&&Math.abs(proposed[0]-cell[0])<=.51&&Math.abs(proposed[1]-cell[1])<=.51&&canStand(...proposed,.12,room,lift,pinataSolid)?proposed:cell;
   const stamp=Date.parse(player.last_seen);
   if(!valid)return {point,heading,legacy:true,walking:false,running:false,crouch:0,jump:0,emote:null,started:0,signal:null,stamp};
-  const action=soloName(data[6]),raw=Number.isSafeInteger(data[7])?data[7]:0;
+  const held=readHand(data[6]),candidate=soloName(data[6]),raw=Number.isSafeInteger(data[7])?data[7]:0;
+  const action=candidate==="sing"&&held?.kind!=="mic"||candidate==="sparkWave"&&held?.kind!=="sparkler"?null:candidate;
   return {point,heading,walking:data[2]===1,running:data[3]===1,crouch:Number.isInteger(data[4])?clamp(data[4]/20,0,1):0,
     jump:lift,emote:action,started:action&&raw>1e11?raw-serverOffset:0,
-    phase:!action&&raw>=1&&raw<=strideFrames*100+1?(raw-1)/100:null,signal:readDuetSignal(data[6]),held:readHand(data[6]),stamp};
+    phase:!action&&raw>=1&&raw<=strideFrames*100+1?(raw-1)/100:null,signal:readDuetSignal(data[6]),held,stamp};
 }
 
 export const walkableSweep=(from,to,room)=>dist(slidePosition(from,to[0]-from[0],to[1]-from[1],room),to)<.026;

@@ -30,14 +30,14 @@ export function hairTiePositions(body,style){
 export function necklaceMesh(style,color,{bounds,neck,top,put,plate}){
   const {shoulder}=bounds,light=mixColor(color,"#ffffff",.59),dark=mixColor(color,"#292033",.34);
   const hood=top?.detail?.includes("hood"),choker=style===8,pearl=style===9;
-  const size=choker?.66:pearl?.56:.45,spacing=pearl?.53:size*.93;
+  const size=choker?.84:pearl?.75:.64,spacing=pearl?.66:size*.88;
   const tone=choker?dark:pearl?"#ead9cb":color,glint=choker?color:pearl?"#fff5e5":light;
-  const dx=hood?4.26:3.15+size*.48,dz=hood?5.36:3.23+size*.52;
+  const dx=hood?4.70:3.43+size*.61,dz=hood?5.63:3.36+size*.64;
   const ySide=Math.max(shoulder+.88,neck-(choker?1.03:1.26)),yBack=ySide-.30;
   const zAt=(x,y)=>{
-    const cloth=Math.max(torsoFront(x,y,bounds,top?.tailored?.58:.23),top?.detail?4.61:3.94);
+    const cloth=Math.max(torsoFront(x,y,bounds,top?.tailored?.79:.41),hood?5.33:top?.detail?5.06:4.28);
     const t=Math.max(0,Math.min(1,(shoulder+1.38-y)/1.18));
-    return 2.80+(cloth-2.80)*t+size*.52+.13;
+    return 3.32+(cloth-3.32)*t+size*.60+.33;
   };
   // A round wire centered on a square neck runs through its corners.
   // Wrap the nape with a softened rectangle and leave the clasp outside it.
@@ -66,7 +66,7 @@ export function necklaceMesh(style,color,{bounds,neck,top,put,plate}){
     put(0,y-.03,z+.24,.71,.63,.36,light);
     return;
   }
-  const len=style===1?1.95:style===6?3.96:style===9?2.23:style===7?2.47:3.31;
+  const len=style===1?2.14:style===6?4.65:style===9?2.63:style===7?3.0:3.82;
   const y=shoulder-len,linkDepth=drape(y);
   if(style===1||style===9)return;
   if(style===6){
@@ -76,12 +76,12 @@ export function necklaceMesh(style,color,{bounds,neck,top,put,plate}){
   // Hold the pendant off the chest contour along its entire drop.
   const z=Math.max(linkDepth,zAt(0,y-.56),zAt(0,y-1.16));
   linkedLine(put,[[0,y,linkDepth],[0,y-.12,z+.14]],light,.35,.31,color);
-  const pc=(height,width,c)=>put(0,y-height*.49,z+.14,width,height,.50,c);
+  const pc=(height,width,c)=>put(0,y-height*.54,z+.26,width*1.38,height*1.2,.62,c);
   if(style===2){pc(.99,.90,dark);put(-.10,y-.43,z+.48,.58,.61,.28,"#e9f7ff");put(-.21,y-.24,z+.65,.27,.26,.11,"#fff7ec");}
   if(style===3){pc(.97,.92,"#f3dfcb");put(-.19,y-.28,z+.38,.35,.38,.28,"#fff8ed");}
   if(style===4||style===6){
-    plate([[0,y+.05],[.60,y-.31],[.50,y-.98],[0,y-1.18],[-.51,y-.98],[-.60,y-.31]],z+.40,.55,color);
-    put(-.13,y-.50,z+.47,.38,.41,.19,light);
+    plate([[0,y+.07],[.83,y-.38],[.72,y-1.25],[0,y-1.56],[-.72,y-1.25],[-.83,y-.38]],z+.47,.67,color);
+    put(-.19,y-.65,z+.56,.57,.54,.24,light);
   }
   if(style===5){pc(1.38,.91,dark);put(0,y-.65,z+.39,.72,1.15,.26,color);put(0,y-.60,z+.58,.35,.53,.13,light);}
   if(style===7){
@@ -268,7 +268,7 @@ function capShape(head,{crown,temple}){
 export function hairUnderCap(head,fit){
   const {base,top,center,rows}=capShape(head,fit);
   return (x,y,z)=>{
-    if(y<=base-.71||(z<=-6.65&&y<=base+.33))return [x,y,z];
+    if(y<=base-.84||(z<=-6.5&&y<=base+.33)||Math.abs(x)>5.87&&y<=base+.04&&z<4.40)return [x,y,z];
     const fittedY=Math.min(y,top-.19);
     const index=rows.findIndex(([v])=>v<=fittedY);
     const row=index<0?rows.length-1:Math.max(1,index);
@@ -366,8 +366,8 @@ export function hairUnderSantaHat(head,fit){
   const norm=(x,z)=>Math.pow(Math.pow(Math.abs(x)/(span*.86),power)+Math.pow(Math.abs(z-centerZ)/(depth*.85),power),1/power);
   return (x,y,z)=>{
     const height=y-base;
-    if(height<=-1.65)return [x,y,z];
-    const t=Math.min(1,(height+1.65)/1.43),blend=t*t*(3-2*t);
+    if(height<=-1.38||height<-.45&&Math.abs(x)>5.64&&z<4.35)return [x,y,z];
+    const t=Math.min(1,(height+1.38)/1.44),blend=t*t*(3-2*t);
     const k=1-blend*(1-1/Math.max(1,norm(x,z)));
     const capped=height>.28?base+.28+1.07*(1-Math.exp(-(.94/1.07)*(height-.28))):y;
     return [x*k,capped,centerZ+(z-centerZ)*k];

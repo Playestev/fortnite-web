@@ -1,4 +1,8 @@
+import { danceMotion } from "./islandDances.mjs";
+
 export const strideFrames=16;
+// The model faces us at yaw zero: its anatomical right is negative body X.
+export const RIGHT_GRIP=-1,LEFT_GRIP=1;
 export const seatedHip=3.29;
 export const angleDelta=(target,current)=>Math.atan2(Math.sin(target-current),Math.cos(target-current));
 export const cameraMode=(saved)=>["auto","first","third"].includes(saved)?saved:"third";
@@ -54,31 +58,35 @@ export function welcomeArm(pivotX,shoulder,elbow,phase,weight=1){
   return {root,joint,upper:orientSegment(root,root,[0,-1,0],turn(upperAngle)),
     lower:orientSegment(restElbow,joint,[0,-1,0],turn(lowerAngle))};
 }
-export function makePose({walking=false,frame=0,crouch=0,running=false,airborne=false,emote=null,holding=false},hip,knee,shoulder,ankle=4){
+export function makePose({walking=false,frame=0,crouch=0,running=false,airborne=false,emote=null,holding=false,ticket=false},hip,knee,shoulder,ankle=4){
   const id=emote?.id,p=emote?.progress??0,time=(emote?.elapsed??0)/1000;
+  const dance=danceMotion(emote);
   const pair=id==="sidewalk"||id==="hands"||id==="hug";
   const fade=id==="sit"?ease(time*4.35):pair?ease((time-.13)*4.25)*(id==="hug"?ease((1-p)*6):1):ease(p*6)*ease((1-p)*5);
   const floor=id==="floorlaugh"?ease(p*3.65)*ease((1-p)*4.7):0;
   const sit=id==="sit"?fade:0, laughter=id==="laugh"?fade:0, support=Math.max(sit,floor);
-  const down=saturate(crouch)*(1-support);
-  const stride=walking&&!airborne&&!sit&&!floor?Math.sin(frame*2*Math.PI/strideFrames)*(running?1.3:1)*(1-down*.62):0;
-  const lift=airborne?1:0;
+  const down=saturate(crouch)*(1-support)*(1-(dance?.weight??0));
+  const stride=walking&&!airborne&&!sit&&!floor&&!dance?Math.sin(frame*2*Math.PI/strideFrames)*(running?1.3:1)*(1-down*.62):0;
+  const lift=airborne&&!dance?1:0;
   const kneelHip=2.53+(hip-knee)*.89;
-  const hipDrop=down*5.3+lift*.7+sit*(hip-seatedHip)+floor*(hip-kneelHip), hipBack=-down*2.3-sit*.86-floor*1.30;
+  const hipDrop=down*5.3+lift*.7+sit*(hip-seatedHip)+floor*(hip-kneelHip)+(dance?.dip??0), hipBack=-down*2.3-sit*.86-floor*1.30;
   const embrace=id==="hug"?fade*(emote.contact??1)*.115:0;
-  const tip=floor*(1.37+.038*Math.sin(time*13))+laughter*(.15+.08*Math.sin(time*15))+embrace;
+  const tip=floor*(1.37+.038*Math.sin(time*13))+laughter*(.15+.08*Math.sin(time*15))+embrace+(dance?.lean??0);
   const turn=Math.max(-1.19,Math.min(floor?1.44:1.19,tip+down*.24));
   const upper=(x,y,z)=>{
     const high=y-hip;
-    return [x,hip+high*Math.cos(turn)-z*Math.sin(turn)-hipDrop+laughter*Math.sin(time*17)*.7,
+    return [x+(dance?.sway??0)*(1+high*.009),hip+high*Math.cos(turn)-z*Math.sin(turn)-hipDrop+laughter*Math.sin(time*17)*.7,
       z*Math.cos(turn)+high*Math.sin(turn)+hipBack];
   };
-  const leg=(side)=>(x,y,z)=>{
+  const leg=side=>{
+    const [dx,dy,dz]=dance?.feet(side)??[0,0,0];
+    return (x,y,z)=>{
     const v=saturate((hip-y)/hip), mid=(hip-knee)/hip;
     const bend=v<=mid?v/mid:(1-v)/(1-mid);
     const swing=side*stride;
-    return [x,y-hipDrop*(1-v)+Math.max(0,swing)*2.6*v**1.85+lift*(1.45+side*.61)*v,
-      z+hipBack*(1-v)+down*4.1*bend+swing*5.9*v+lift*(side*2.8*v+2.1*bend)];
+    return [x+(dance?.sway??0)*(1-v)+dx*v,y-hipDrop*(1-v)+Math.max(0,swing)*2.6*v**1.85+lift*(1.45+side*.61)*v+dy*v,
+      z+hipBack*(1-v)+down*4.1*bend+swing*5.9*v+lift*(side*2.8*v+2.1*bend)+dz*v];
+    };
   };
   const seatLeg=(side,x)=>{
     const a=hip-knee,b=knee-ankle,reach=a+b;
@@ -128,23 +136,47 @@ export function makePose({walking=false,frame=0,crouch=0,running=false,airborne=
   const posedArm=(side,pivotX,elbow)=>{
     const root=[pivotX,shoulder,0],tip=[pivotX-side*.55,elbow-6.3,.35];
     let target,hint=[side*.68,-.91,.30],weight=fade;
-    if(id==="wave"&&side===1&&fade>.002){
+    if(dance){
+      const [reach,elevation,forward]=dance.arm(side);
+      target=[pivotX+side*reach,shoulder+elevation,forward];weight=dance.weight;hint=[side*.85,-.64,.38];
+    }else if(id==="wave"&&side===1&&fade>.002){
       const rig=welcomeArm(pivotX,shoulder,elbow,time*9,fade);
       return {upper:(...v)=>upper(...rig.upper(...v)),lower:(...v)=>upper(...rig.lower(...v)),joint:upper(...rig.joint),shoulder:true};
-    }else if(id==="pinata"&&side===1){
+    }else if(id==="pinata"&&side===RIGHT_GRIP){
       const stroke=ease((p-.17)/.30), follow=ease((p-.64)/.34);
-      target=[pivotX-1.4-stroke*4.9,shoulder+3.8-stroke*11.2,3.9+stroke*8.1];
-      weight=1-.31*follow;hint=[.8,-.22,.76];
+      target=[pivotX+1.4+stroke*4.9,shoulder+3.8-stroke*11.2,3.9+stroke*8.1];
+      weight=1-.31*follow;hint=[-.8,-.22,.76];
     }else if(id==="photoHands"){
       target=[pivotX+side*2.9,shoulder+9.5,3.1];weight=1;hint=[side*.97,-.27,.32];
-    }else if((id==="give"||id==="receive")&&side===1){
+    }else if(id==="photoWave"||id==="photoStar"||id==="photoTogether"||id==="photoCheers"||id==="photoHighFive"||id==="photoHeart"){
+      const inner=emote.side??1;
+      if(id==="photoWave"&&side===RIGHT_GRIP)target=[pivotX+side*3.1,shoulder+9.8,3.65];
+      if(id==="photoStar")target=[pivotX+side*6.0,shoulder+5.0,3.8];
+      if(id==="photoTogether")target=[pivotX+side*(emote.role===1?2.2:5.0),shoulder+(emote.role===1||inner!==side?8.5:.78),3.3];
+      if(id==="photoCheers")target=[pivotX+side*4.2,shoulder+6.8,4.7];
+      if(id==="photoHighFive"&&side===inner)target=[pivotX+side*7.8,shoulder+5.05,4.45];
+      if(id==="photoHeart")target=emote.group?(side===inner?[pivotX+side*6.65,shoulder+8.05,6.7]:[pivotX+side*.35,elbow+.22,5]):
+        [side*2.28,shoulder+4.97,8.7];
+      weight=1;hint=[side*.86,-.39,.49];
+    }else if(id==="sing"){
+      const beat=Math.sin(time*Math.PI*1.65),pulse=Math.sin(time*Math.PI*3.3);
+      target=side===RIGHT_GRIP?[-2.15,shoulder+3.31+.40*pulse,8.05]:
+        [pivotX+3.93+beat*3.21,shoulder-.1+beat*4.60,4.5+1.72*pulse];
+      weight=.96;hint=[side*.82,-.62,.36];
+    }else if(id==="sparkWave"&&side===RIGHT_GRIP){
+      const sweep=Math.sin(p*Math.PI),wave=Math.sin(p*2*Math.PI);
+      target=[pivotX+side*(1.8+wave*4.2),elbow+.80+sweep*9.2,7.15+wave*2.1];weight=.97;hint=[side*.70,-.57,.55];
+    }else if(id==="ticketGive"&&side===LEFT_GRIP){
+      const reach=Math.sin(Math.PI*p);
+      target=[pivotX+side*(2.2-reach*.58),elbow+1.80+reach*3.2,7.6+reach*3.6];weight=.995;
+    }else if((id==="give"||id==="receive")&&side===RIGHT_GRIP){
       const reach=ease(p/.26)*(1-ease((p-.62)/.38));
-      target=mix([pivotX-.96,elbow+.36,6.0],[pivotX-3.45,shoulder-3.29,11.2],reach);
-      weight=.90+.10*reach;hint=[1,-.52,.25];
-    }else if(id==="eat"&&side===1){
+      target=mix([pivotX+.96,elbow+.36,6.0],[pivotX+3.45,shoulder-3.29,11.2],reach);
+      weight=.90+.10*reach;hint=[-1,-.52,.25];
+    }else if(id==="eat"&&side===RIGHT_GRIP){
       const lift=ease(p/.26)*(1-ease((p-.57)/.42));
-      target=mix([pivotX-1.1,elbow+.42,6.35],[1.58,shoulder+6.45,6.1],lift);
-      weight=.91+.085*lift;hint=[.90,-.88,.26];
+      target=mix([pivotX+1.1,elbow+.42,6.35],[-1.58,shoulder+5.76,6.43],lift);
+      weight=.91+.085*lift;hint=[-.90,-.88,.26];
     }else if(id==="kiss"&&side===1){
       const cast=ease((p-.32)/.24);
       target=mix([1.35,shoulder+6.25,6.65],[pivotX*.56,shoulder+.72,11.72],cast);
@@ -168,8 +200,12 @@ export function makePose({walking=false,frame=0,crouch=0,running=false,airborne=
       }
       weight*=emote.contact??1;
       hint=id==="hug"?[side*1,-.22,.04]:id==="sidewalk"?[side*.42,emote.leader?.64:-.74,-.48]:[side*.24,-1,.55];
-    }else if(holding&&side===1){
-      target=[pivotX-1.1,elbow+.42+(walking?stride*.8:0),6.35];weight=.88;hint=[.51,-.86,.35];
+    }else if(holding&&side===RIGHT_GRIP||ticket&&side===LEFT_GRIP){
+      target=[pivotX+side*(side===RIGHT_GRIP?3.14:2.0),elbow+(side===RIGHT_GRIP?3.25:1.90)+(walking?stride*.72:0),6.84];
+      weight=.985;hint=[side*.72,-.74,.36];
+    }
+    if(ticket&&side===LEFT_GRIP&&!target){
+      target=[pivotX+side*1.8,elbow+1.65,6.4];weight=.92;
     }
     if(!target||weight<.005)return null;
     const rig=armChain(root,[pivotX,elbow,0],tip,mix(tip,target,weight),hint);

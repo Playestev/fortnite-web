@@ -1,4 +1,5 @@
 import { itemInstance } from "./fiestaMeshes.mjs";
+import { sparkMotes } from "./sparkMotes.mjs";
 
 const minDepth=.085;
 const palette=new Map(),geometry=new WeakMap();
@@ -20,7 +21,7 @@ function prep(faces){
     const [a,b,c]=v,ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
     const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,d=Math.hypot(nx,ny,nz)||1;
     return {ids:v.map(point),tone:rgb(color),ink:material?.ink?rgb(material.ink):null,
-      p:material?.pattern,tile:material?.tile,glow:material?.glow,blink:material?.blink,screen:material?.screen,credits:material?.credits,alpha:material?.alpha,uv,
+      p:material?.pattern,tile:material?.tile,glow:material?.glow,blink:material?.blink,screen:material?.screen,credits:material?.credits,notice:material?.notice,alpha:material?.alpha,uv,
       shade:material?.glow?1.20:.85+.20*Math.abs(nz/d)-.13*Math.abs(nx/d)+.05*Math.abs(ny/d)};
   });
   found={faces:material,bound,top,points};geometry.set(faces,found);return found;
@@ -36,6 +37,10 @@ function clipped(tri){
 }
 const edge=(a,b,x,y)=>(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);
 function print(pattern,u,v){
+  if(pattern==="stone"||pattern==="crumb"){
+    const grain=fract(Math.sin(Math.floor(u*111)*14.17+Math.floor(v*95)*71.098)*29483.12);
+    return grain<.090?.47:grain>.82?.21:grain>.57?.095:0;
+  }
   if(pattern==="wood"){
     const grain=fract(u*19+v*.74+Math.sin(v*10+u*28)*.19);
     return grain<.052?.66:grain<.134?.27:grain>.92?.17:0;
@@ -54,14 +59,14 @@ function print(pattern,u,v){
 // room's own depth buffer, so the models occupy space instead of being decals.
 export function paintFiesta(pixels,depth,width,height,camera,angle,frame,instances,atlas=null,time=0){
   const fx=Math.cos(angle),fy=Math.sin(angle),f=frame.focal,eye=frame.eye+1,xScale=width/(2*frame.plane),horizon=frame.horizon;
-  const paintings=atlas?.paintings??(atlas?.data?atlas:null),screenArt=atlas?.screen,creditsArt=atlas?.credits,translucent=[];
+  const paintings=atlas?.paintings??(atlas?.data?atlas:null),screenArt=atlas?.screen,creditsArt=atlas?.credits,voiceArt=atlas?.notice,translucent=[];
   const project=p=>[width*.5+xScale*p[0]/p[2],horizon-f*p[1]/p[2],1/p[2]];
   function triangle(a,b,c,face,coords){
     const area=edge(a,b,c[0],c[1]);if(Math.abs(area)<.055)return;
     const x0=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),x1=Math.min(width-1,Math.ceil(Math.max(a[0],b[0],c[0])));
     const y0=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),y1=Math.min(height-1,Math.ceil(Math.max(a[1],b[1],c[1])));
     if(x0>x1||y0>y1)return;
-    const uv=face.p||face.tile!==undefined||face.screen||face.credits,tone=face.tone,ink=face.ink,alpha=face.alpha;
+    const uv=face.p||face.tile!==undefined||face.screen||face.credits||face.notice,tone=face.tone,ink=face.ink,alpha=face.alpha;
     const shade=face.shade*(face.blink==null?1:.72+.54*(.5+.5*Math.cos(time*3.9+face.blink))**2);
     const tile=paintings&&Number.isInteger(face.tile)?face.tile:null;
     const au=coords[0][0]*a[2],bu=coords[1][0]*b[2],cu=coords[2][0]*c[2];
@@ -78,9 +83,10 @@ export function paintFiesta(pixels,depth,width,height,camera,angle,frame,instanc
       let r=tone[0],g=tone[1],bl=tone[2];
       if(uv){
         const u=(au*aa+bu*bb+cu*cc)*z,v=(av*aa+bv*bb+cv*cc)*z;
-        if(face.credits&&creditsArt){
-          const sx=Math.min(creditsArt.width-1,Math.floor(ccRange(u)*creditsArt.width)),sy=Math.min(creditsArt.height-1,Math.floor(ccRange(v)*creditsArt.height));
-          const src=(sy*creditsArt.width+sx)*4;r=creditsArt.data[src];g=creditsArt.data[src+1];bl=creditsArt.data[src+2];
+        const artwork=face.notice?voiceArt:face.credits?creditsArt:null;
+        if(artwork){
+          const sx=Math.min(artwork.width-1,Math.floor(ccRange(u)*artwork.width)),sy=Math.min(artwork.height-1,Math.floor(ccRange(v)*artwork.height));
+          const src=(sy*artwork.width+sx)*4;r=artwork.data[src];g=artwork.data[src+1];bl=artwork.data[src+2];
         }else if(face.screen){
           if(screenArt){
             const sx=Math.min(screenArt.width-1,Math.floor(ccRange(u)*screenArt.width)),sy=Math.min(screenArt.height-1,Math.floor(ccRange(v)*screenArt.height));
@@ -144,17 +150,26 @@ export function drawFiestaItem(ctx,item,angle=0){
   ctx.putImageData(d,0,0);
 }
 
-export function drawFiestaHeld(ctx,item,angle=0){
+export function drawFiestaHeld(ctx,item,angle=0,at=0,burst=0){
   const {width,height}=ctx.canvas,d=ctx.createImageData(width,height),z=new Float32Array(width*height);
   const stick=item.kind==="stick",gift=item.kind==="gift",cane=item.kind==="cane",food=item.kind==="food",ice=item.kind==="ice";
+  const spark=item.kind==="sparkler",mic=item.kind==="mic",ticket=item.kind==="ticket";
   const focal=height*1.92,face=1.15+angle,camera=[-3.12*Math.cos(face),-3.12*Math.sin(face)];
-  const grip=stick?.141:gift?.23:cane?.112:ice?.13:food?(item.style>3?.048:.086):item.kind==="ornament"?.15:.09;
+  const grip=stick?.141:gift?.23:cane?.112:ice?.12:spark?.081:ticket?.042:food?(item.style>3?.048:.086):item.kind==="ornament"?.15:.09;
   const fraction=food&&[1,2,3].includes(item.style)?1:.72+.09*(item.bites??3);
-  const s=stick?1.02:gift?1.43:food?2.95*fraction:ice?2.37*fraction:2.82*fraction,tilt=stick?.025:cane?.09:food&&item.style>=4?.24:-.06;
-  const display={...itemInstance(item),yaw:-.11,z:-s*grip,about:grip,scale:s,tip:tilt,roll:food&&item.style>=4?-.39:0};
+  const s=stick?1.02:gift?1.43:food?3.75*fraction:spark?2.30:mic?3.72:ice?3.23*fraction:ticket?4.58:3.36*fraction;
+  const tilt=stick?.025:spark?.13:cane?.09:ticket?.055:food&&item.style>=4?.25:-.06;
+  const display={...itemInstance(item),yaw:-.11,z:-s*grip,about:grip,scale:s,tip:tilt,roll:food&&item.style>=4?.20:0};
   if(cane)display.x=-.073*s;
   z.fill(Infinity);
   paintFiesta(d.data,z,width,height,camera,face,
-    {eye:-1,horizon:height*(stick?.79:gift?.58:.52),focal,plane:width/(2*focal)},[display]);
+    {eye:-1,horizon:height*(stick?.79:gift?.58:spark?.79:mic?.73:ice?.64:ticket?.66:.55),focal,plane:width/(2*focal)},[display]);
+  if(spark&&at>=0){
+    let xx=0,yy=0,n=0;
+    for(let y=0;y<height*.56;y++)for(let x=0;x<width;x++){
+      const p=(y*width+x)*4;if(d.data[p+3]&&d.data[p]>200&&d.data[p+1]>119&&d.data[p+2]<211){xx+=x;yy+=y;n++;}
+    }
+    if(n)sparkMotes(d.data,width,height,xx/n,yy/n,at,width/106,burst);
+  }
   ctx.putImageData(d,0,0);
 }

@@ -128,7 +128,7 @@ export function wardrobeForRender(input){
     tc:look.htc??tx.base,pc:look.hpc??px.base,fc:look.hfc??fx.base,
     cm:(look.htc?1:0)|(look.hpc?2:0)|(look.hfc?4:0)};
 }
-export function wardrobeForRoom(input,direction){
+export function wardrobeForRoom(input,direction,reserved=0){
   const look=cleanWardrobe(input);
   const d=Number.isInteger(direction)&&direction>=0&&direction<360?direction:270;
   const full={...look,d};
@@ -136,7 +136,7 @@ export function wardrobeForRoom(input,direction){
   const size=JSON.stringify(full).length+2*Object.keys(full).length;
   // Old photo textures remain available where the optional texture SQL was
   // installed. They cannot be represented by this catalog-only encoding.
-  if(size<=256||full.tx||full.px||full.fx)return full;
+  if(size+reserved<=256||full.tx||full.px||full.fx)return full;
   const q="1."+roomFields.map((field,i)=>{
     const value=full[field];
     if(value===undefined||value===defaultWardrobe[field])return "";

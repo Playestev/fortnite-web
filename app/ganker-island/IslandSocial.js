@@ -1,6 +1,7 @@
 import {memo,useEffect,useId,useRef,useState} from "react";
 import KnightAvatar from "./KnightAvatar";
 import {emotePose,pairEmotes,soloEmotes} from "./islandEmotes.mjs";
+import {danceEmotes} from "./islandDances.mjs";
 import {GkgCloseIcon} from "../_components/GkgIcons";
 import styles from "./island.module.css";
 
@@ -26,12 +27,14 @@ function Dialog({t,title,onClose,children,wheel,card}){
   </div>;
 }
 
-const wheelItems=[...soloEmotes,...pairEmotes];
+const gestures=[...soloEmotes,...pairEmotes];
 const thumbs={wave:890,sit:470,laugh:1060,floorlaugh:2040,kiss:1120,hug:1500,sidewalk:900,hands:900};
-const compactLabels={sit:["Sentarse","Sit down"],floorlaugh:["Risa en el piso","Floor laugh"],sidewalk:["Paseo abrazados","Walk together"],kiss:["Lanzar beso","Blow a kiss"]};
+const compactLabels={sit:["Sentarse","Sit down"],floorlaugh:["Risa en el piso","Floor laugh"],sidewalk:["Paseo abrazados","Walk together"],kiss:["Lanzar beso","Blow a kiss"],
+  danceMix:["Remix","Remix"],danceJump:["Salto con mano","Hand-up jump"]};
 const EmoteMini=memo(function EmoteMini({id,look,frame}){
   const pair=pairEmotes.some(item=>item.id===id),walk=id==="hands"||id==="sidewalk",hug=id==="hug";
-  const moment=frame==null?thumbs[id]:id==="sit"?Math.min(550,frame):id==="hug"?frame%3200:pair?450+frame%1450:frame%(soloEmotes.find(item=>item.id===id)?.ms||1900);
+  const duration=(soloEmotes.find(item=>item.id===id)??danceEmotes.find(item=>item.id===id))?.ms||1900;
+  const moment=frame==null?(thumbs[id]??(id==="danceJump"?805:duration*.39)):id==="sit"?Math.min(550,frame):id==="hug"?frame%3200:pair?450+frame%1450:frame%duration;
   const step=frame==null?3:frame/90;
   return <span className={styles.emoteThumbnail} data-duet={pair||undefined} aria-hidden="true">
     <KnightAvatar look={look} grounded yaw={id==="sit"||id==="floorlaugh"?1.1:hug?-.95:.25} emote={emotePose(id,0,moment,1,true)} walking={walk} stepFrame={step}/>
@@ -39,27 +42,34 @@ const EmoteMini=memo(function EmoteMini({id,look,frame}){
   </span>;
 });
 
-export function EmoteWheel({t,onClose,onSolo,onPair,keyName,look,touch}){
-  const [preview,setPreview]=useState("wave"),[elapsed,setElapsed]=useState(null);
+export function EmoteWheel({t,onClose,onSolo,onPair,keyName,look,touch,page="gestures",onPage}){
+  const [preview,setPreview]=useState(()=>page==="dances"?danceEmotes[0].id:gestures[0].id),[elapsed,setElapsed]=useState(null);
+  const wheelItems=page==="dances"?danceEmotes:gestures;
+  const pickPage=key=>{onPage?.(key);setPreview(key==="dances"?danceEmotes[0].id:gestures[0].id);};
   useEffect(()=>{
     if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
     const started=performance.now();setElapsed(0);
     const timer=setInterval(()=>{if(!document.hidden)setElapsed(performance.now()-started);},115);
     return ()=>clearInterval(timer);
   },[preview]);
-  return <Dialog t={t} title={t("Rueda de emotes","Emote wheel")} onClose={onClose} wheel>
-    <div className={styles.emoteWheel} role="group" aria-label={t("Elige un emote","Choose an emote")}>
+  return <Dialog t={t} title={t("Rueda de gestos","Gesture wheel")} onClose={onClose} wheel>
+    <div className={styles.wheelTabs} role="group" aria-label={t("Cambiar rueda","Switch wheel")}>
+      <button type="button" aria-pressed={page==="gestures"} onClick={()=>pickPage("gestures")}>{t("Gestos","Gestures")}</button>
+      <button type="button" aria-pressed={page==="dances"} onClick={()=>pickPage("dances")}>{t("Bailes","Dances")}</button>
+    </div>
+    <div className={styles.emoteWheel} role="group" aria-label={page==="dances"?t("Elige un baile","Choose a dance"):t("Elige un gesto","Choose a gesture")}>
       <span className={styles.wheelCore} aria-hidden="true"><EmoteMini id={preview} look={look} frame={elapsed}/><small>{touch?t("Vista previa","Preview"):keyName}</small></span>
       {wheelItems.map((item,i)=>{
-        const a=i*.785398163-Math.PI/2;
-        return <button key={item.id} type="button" data-pair={i>=soloEmotes.length||undefined} aria-label={label(item,t)} title={label(item,t)}
+        const a=i*.785398163-Math.PI/2,pair=page==="gestures"&&i>=soloEmotes.length;
+        return <button key={item.id} type="button" data-pair={pair||undefined} aria-label={label(item,t)} title={label(item,t)}
           style={{left:`${50+36*Math.cos(a)}%`,top:`${50+36*Math.sin(a)}%`}} onPointerEnter={()=>setPreview(item.id)} onFocus={()=>setPreview(item.id)}
-          onClick={()=>i<soloEmotes.length?onSolo(item.id):onPair(item.id)}>
+          onClick={()=>pair?onPair(item.id):onSolo(item.id)}>
           <EmoteMini id={item.id} look={look}/><span className={styles.emoteCaption}>{compactLabels[item.id]?t(...compactLabels[item.id]):label(item,t)}</span>
         </button>;
       })}
     </div>
-    <p className={styles.wheelNote}>{t("Los emotes en pareja requieren permiso y seguimiento mutuo.","Partner emotes need consent and a mutual follow.")}</p>
+    <p className={styles.wheelNote}>{page==="dances"?t("El baile se repite hasta que lo detengas.","The dance loops until you stop it."):
+      t("Los gestos en pareja requieren permiso y seguimiento mutuo.","Partner gestures need consent and a mutual follow.")}</p>
   </Dialog>;
 }
 

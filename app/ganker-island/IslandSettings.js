@@ -6,10 +6,39 @@ import { defaultIslandTheme } from "./islandTheme.mjs";
 import { GkgCloseIcon,GkgSessionIcon } from "../_components/GkgIcons";
 import styles from "./island.module.css";
 
-export default function IslandSettings({id,settings,onClose,screen,onEditTouch,orientation,discord,onReturnHome}){
+function StageOrganizer({t,players,supabase,visit}){
+  const [target,setTarget]=useState(""),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
+  const peer=players.find(p=>p.user_id===target);
+  async function change(grant){
+    if(!peer||busy||!visit||!supabase)return;
+    setBusy(true);setStatus("");
+    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),5500);
+    try{
+      const {data,error}=await supabase.rpc("ganker_island_stage_admin",{p_visit:visit,p_target:peer.user_id,p_grant:grant}).abortSignal(controller.signal);
+      if(error||data?.status!=="ok")throw Error("stage role");
+      setStatus(grant?t(`Acceso de administrador para ${peer.nickname}.`,`Administrator access granted to ${peer.nickname}.`):
+        t(`Se retiró el acceso de ${peer.nickname}.`,`Access removed for ${peer.nickname}.`));
+    }catch{setStatus(t("No se pudo cambiar el acceso. Comprueba que sigue en la sala.","Could not change access. Check that they are still in the room."));}
+    finally{clearTimeout(timeout);setBusy(false);}
+  }
+  return <div className={styles.touchSetting}>
+    <h3>{t("Acceso al escenario","Stage access")}</h3>
+    <label>{t("Jugador en esta sala","Player in this room")}<select value={peer?target:""} disabled={busy} onChange={e=>{setTarget(e.currentTarget.value);setStatus("");}}>
+      <option value="">{t("Selecciona a alguien","Select a player")}</option>
+      {players.map(p=><option key={p.user_id} value={p.user_id}>{p.nickname}</option>)}
+    </select></label>
+    <div className={styles.settingsActions}>
+      <button type="button" disabled={!peer||busy} onClick={()=>void change(true)}>{t("Hacer administrador","Make administrator")}</button>
+      <button type="button" disabled={!peer||busy} onClick={()=>void change(false)}>{t("Quitar acceso","Remove access")}</button>
+    </div>
+    {status&&<p role="status">{status}</p>}
+  </div>;
+}
+
+export default function IslandSettings({id,settings,onClose,screen,onEditTouch,orientation,discord,onReturnHome,stageOrganizer,initialPane="game",onPane}){
   const {ui,updateUI,mode,setMode,bindings,setBindings,play}=settings;
   const t=islandText(ui.language),title=useId(),closeButton=useRef(null);
-  const [pane,setPane]=useState("game"),[capture,setCapture]=useState(null),[invalid,setInvalid]=useState(false);
+  const [pane,setPane]=useState(initialPane),[capture,setCapture]=useState(null),[invalid,setInvalid]=useState(false);
   useEffect(()=>{closeButton.current?.focus({preventScroll:true});},[]);
   const labels=ui.language==="en"?englishControlLabels:controlLabels;
   const colors={chat:t("Fondo del chat","Chat background"),menu:t("Fondo de Ajustes","Settings background"),button:t("Botones","Buttons"),text:t("Texto","Text")};
@@ -51,15 +80,20 @@ export default function IslandSettings({id,settings,onClose,screen,onEditTouch,o
         {[
           ["game",t("Juego","Game")],["controls",t("Controles","Controls")],["sound",t("Sonido","Sound")],["colors",t("Colores","Colors")],["language",t("Idioma","Language")],
         ].map(([value,label])=><button key={value} type="button" aria-pressed={pane===value} onClick={()=>{
-          setPane(value);setCapture(null);setInvalid(false);play("tap",true);
+          setPane(value);onPane?.(value);setCapture(null);setInvalid(false);play("tap",true);
         }}>{label}</button>)}
       </div>
       {pane==="game"&&<div className={styles.settingsPane}>
+        {stageOrganizer&&<StageOrganizer {...stageOrganizer} t={t}/>}
         {screen&&<div className={styles.displaySetting}>
           <span>{t("Modo de pantalla","Display mode")} · {screen.mode==="window"?t("Ventana","Windowed"):
             screen.mode==="native"?t("Pantalla completa","Fullscreen"):t("Vista ampliada","Expanded view")}</span>
           <button type="button" onClick={screen.toggle}>{screen.mode==="window"?t("Pantalla completa","Fullscreen"):t("Volver a modo ventana","Return to windowed mode")}</button>
-          {onEditTouch&&orientation==="portrait"&&<p>{t("Gira el celular para jugar en horizontal.","Rotate your phone to play in landscape.")}</p>}
+          {onEditTouch&&screen.landscape&&<button type="button" onClick={()=>void screen.landscape()}>{screen.rotation==="locked"?
+            t("Volver al giro automático","Restore automatic rotation"):t("Poner en horizontal","Play in landscape")}</button>}
+          {onEditTouch&&orientation==="portrait"&&<p role={screen.rotation==="rotate"?"status":undefined}>{screen.rotation==="rotate"?
+            t("Gira el celular de lado y activa la rotación automática si está bloqueada.","Turn your phone sideways and enable auto-rotate if it is locked."):
+            t("Gira el celular para jugar en horizontal.","Rotate your phone to play in landscape.")}</p>}
         </div>}
         <label>{t("Cámara","Camera")}<select value={mode} onChange={e=>setMode(e.target.value)}>
           <option value="third">{t("Tercera persona","Third person")}</option>
@@ -103,6 +137,10 @@ export default function IslandSettings({id,settings,onClose,screen,onEditTouch,o
         <label className={styles.settingsCheck}>
           <input type="checkbox" checked={ui.muted} onChange={e=>updateUI({muted:e.target.checked})}/>
           {t("Silenciar la isla","Mute the island")}
+        </label>
+        <label className={styles.settingsCheck}>
+          <input type="checkbox" checked={ui.footsteps} onChange={e=>updateUI({footsteps:e.target.checked})}/>
+          {t("Sonido de pasos","Footstep sounds")}
         </label>
         <label>{t("Volumen","Volume")} · {ui.volume}%
           <input type="range" min="0" max="100" value={ui.volume} onChange={e=>updateUI({volume:Number(e.target.value)})}/>

@@ -2,7 +2,7 @@ import {cabinRug} from "./cabin.mjs";
 
 // World-space masonry, ornaments and flame, sampled at the cabin's pixel resolution.
 export const hearthCenter=room=>room==="stage"?6.20:4.55;
-const half=1.48, front=.64, ceiling=2.86;
+const half=1.48, front=.72, ceiling=2.86;
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const fract=(n)=>n-Math.floor(n);
 const noise=(a,b)=>fract(Math.sin(a*17.29+b*91.77)*39178.61);

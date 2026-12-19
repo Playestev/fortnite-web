@@ -1,5 +1,6 @@
 import { CABIN_DOOR } from "./cabin.mjs";
-import { MIC_POINT,PHOTO } from "./banquetCatalog.mjs";
+import { MIC_POINT } from "./banquetCatalog.mjs";
+import { timberLanding } from "./venuePlans.mjs";
 
 export const STAGE = [
   { x0:1.32,x1:12.68,y0:0,y1:2.80,top:.66 },
@@ -10,15 +11,17 @@ export const STAGE = [
 export const THEATER_TOP=3.52;
 export const STAGE_TREES=[[2.08,1.04,.61],[11.98,1.03,.57]];
 export const inDeck = (u,v,p) => u>=p.x0&&u<=p.x1&&v>=p.y0&&v<=p.y1;
-export function stageHeight(x,y){ return STAGE.find((p)=>inDeck(x,y,p))?.top??
-  (Math.abs(x-PHOTO.x)<PHOTO.width*PHOTO.scale*.50&&Math.abs(y-PHOTO.y)<PHOTO.length*PHOTO.scale*.49?.125*PHOTO.scale:0); }
+export function stageHeight(x,y){ return STAGE.find((p)=>inDeck(x,y,p))?.top??0; }
+export const onPerformanceDeck=(x,y)=>x>=STAGE[0].x0&&x<=STAGE[0].x1&&y<=STAGE[0].y1;
+export const STAIR_LANDING=[7.50,3.48];
 export function stageViewHeight(x,y){
   if(x>=4.92&&x<=9.08&&y>=2.55&&y<=4.40) return .66*Math.max(0,Math.min(1,(4.40-y)/1.85));
   return stageHeight(x,y);
 }
 export function roomDoor(room,[x,y]){
-  return Math.abs(x-CABIN_DOOR.center)<1.25*CABIN_DOOR.xScale+.16 && (room==="stage"?y>7.6:y<1.4);
+  return room==="stage"?Math.abs(x-CABIN_DOOR.center)<1.25*CABIN_DOOR.xScale+.16&&y>7.6:timberLanding(x,y);
 }
+export const cabinExit=(room,[x,y])=>room==="cabin"&&y>8.04&&Math.abs(x-CABIN_DOOR.center)<.82;
 export function nearDeckFaces(x,y,dx,dy,depth) {
   const faces=[];
   for(const p of STAGE){
@@ -31,10 +34,16 @@ export function nearDeckFaces(x,y,dx,dy,depth) {
   }
   return faces;
 }
-export function stageBlocks(x,y,r){
+const screen={x0:2.91,x1:11.21,y0:0,y1:.71,z0:.82,z1:4.21};
+const trussFeet=[.19,13.81].flatMap(x=>[1.75,3.84,6.72].map(y=>({x0:x-.13,x1:x+.13,y0:y-.14,y1:y+.14,z0:0,z1:4.33})));
+export const stageObstacles=[screen,...trussFeet];
+const lanternFeet=[[1.45,2.55],[3.48,2.55],[10.52,2.53],[12.63,2.57],[4.51,3.14],[9.49,3.14],[4.73,4.23],[9.27,4.23],[4.70,5.43],[9.30,5.43],[4.70,7.10],[9.30,7.10]];
+export function stageBlocks(x,y,r,canPerform=true){
+  if(!canPerform&&onPerformanceDeck(x,y))return true;
   return STAGE_TREES.some(([a,b,s])=>Math.hypot(x-a,y-b)<r+s*1.30)||
     Math.hypot(x-MIC_POINT[0],y-MIC_POINT[1])<r+.088||
-    y<.32+r&&x>2.98&&x<11.02;
+    lanternFeet.some(([a,b])=>Math.hypot(x-a,y-b)<r+.135)||
+    stageObstacles.some(o=>Math.hypot(x-Math.max(o.x0,Math.min(o.x1,x)),y-Math.max(o.y0,Math.min(o.y1,y)))<r);
 }
 
 const velvet=[[39,12,19],[60,15,24],[87,20,29],[119,23,32],[155,33,39],[182,49,48],[146,31,38],[94,19,28],[59,12,20]];

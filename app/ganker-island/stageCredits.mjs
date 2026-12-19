@@ -1,12 +1,12 @@
 export const CREDIT_LOGO="/ganker-island/fiesta/gkg-logo-posada.webp";
 export const CREDIT_TITLE="Posada Navideña 2026";
-export const STAGE_ADMINS=Object.freeze(["SamLopez","Tirex316","VillamarJr","Leomar","Crixbro","Patococa","Elprox","GankerGames"]);
-const titleMs=4900,nameMs=2140;
+export const STAGE_ADMINS=Object.freeze(["SamLopez","Tirex316","VillamarJr","Leomar","Crixbro","Patococa","Elprox","Lawliet","GankerGames"]);
+export const CREDIT_TITLE_MS=5400,CREDIT_NAME_MS=4200;
 export function creditFrame(time){
-  const cycle=titleMs+STAGE_ADMINS.length*nameMs,at=(time%cycle+cycle)%cycle;
-  return at<titleMs?0:1+Math.floor((at-titleMs)/nameMs);
+  const cycle=CREDIT_TITLE_MS+STAGE_ADMINS.length*CREDIT_NAME_MS,at=(time%cycle+cycle)%cycle;
+  return at<CREDIT_TITLE_MS?0:1+Math.floor((at-CREDIT_TITLE_MS)/CREDIT_NAME_MS);
 }
-export function makeCreditTextures(doc,logo=null){
+export function makeCreditTextures(doc,logo=null,t=(es)=>es){
   const canvas=doc.createElement("canvas");canvas.width=600;canvas.height=310;
   const c=canvas.getContext("2d",{willReadFrequently:true});if(!c)return [];
   return [null,...STAGE_ADMINS].map((name,i)=>{
@@ -19,9 +19,9 @@ export function makeCreditTextures(doc,logo=null){
         c.fillStyle="#eaf1dd";c.font="900 72px sans-serif";c.fillText("GKG",w/2,104);
         c.fillStyle="#9bdd9f";c.font="800 29px sans-serif";c.fillText("GANKER GAMES",w/2,155);
       }
-      c.fillStyle="#f7e5b6";c.font="700 39px Georgia, serif";c.fillText(CREDIT_TITLE,w/2,250,w-48);
+      c.fillStyle="#f7e5b6";c.font="700 39px Georgia, serif";c.fillText(t(CREDIT_TITLE,"Christmas Posada 2026"),w/2,250,w-48);
     }else{
-      c.fillStyle="#98dd9a";c.font="600 23px sans-serif";c.fillText("ADMINISTRADORES",w/2,89);
+      c.fillStyle="#98dd9a";c.font="600 23px sans-serif";c.fillText(t("ADMINISTRADORES","ADMINISTRATORS"),w/2,89);
       c.fillStyle="#7cff89";c.font="italic 700 72px Georgia, serif";c.fillText(name,w/2,160,w-58);
       c.fillStyle="#405e42";c.font="600 18px sans-serif";c.fillText("GANKER GAMES",w/2,233);
     }

@@ -19,6 +19,7 @@ const cues={
   bite:[[360,.27,.042,.064,"square"],[221,.33,.058,.049,"triangle"],[165,.39,.051,.039,"triangle"]],
   sip:[[244,.29,.067,.050,"sine"],[148,.36,.099,.056,"triangle"]],
   camera:[[287,0,.050,.060,"square"],[678,.036,.035,.061,"triangle"],[190,.074,.033,.029,"square"]],
+  spark:[[1160,.02,.055,.038,"sine"],[1410,.11,.043,.027,"triangle"],[880,.17,.042,.032,"sine"],[1680,.27,.049,.032,"sine"]],
   pinataBreak:[[84,.025,.15,.19,"triangle"],[344,.082,.11,.055,"sine"],[523,.13,.14,.11,"triangle"],[659,.21,.22,.12,"sine"]],
 };
 const level=(ui)=>ui.muted?0:ui.volume/100;
@@ -41,7 +42,7 @@ export default function useIslandAudio(ui){
   },[]);
 
   const play=useCallback((name,activate=false)=>{
-    if(!level(latest.current)||!cues[name])return;
+    if(!level(latest.current)||!cues[name]||latest.current.footsteps===false&&["step","stepWood","stepCarpet"].includes(name))return;
     try{
       if(!bus.current){
         if(!activate)return; // Browsers require a user gesture before sound.
@@ -54,7 +55,7 @@ export default function useIslandAudio(ui){
       }
       const {context,master}=bus.current;
       const chime=()=>{
-        if(context.state!=="running"||!level(latest.current))return;
+        if(context.state!=="running"||!level(latest.current)||latest.current.footsteps===false&&["step","stepWood","stepCarpet"].includes(name))return;
         const now=context.currentTime;
         for(const [freq,delay,length,gain,type] of cues[name]){
           const oscillator=context.createOscillator(),amp=context.createGain(),t=now+delay;

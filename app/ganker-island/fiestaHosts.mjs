@@ -35,7 +35,7 @@ export function patrolFrame(time,previous,player,speaking=null,dialogDelay={}){
   const delay=()=>Object.fromEntries(hosts.map(({id})=>[id,(dialogDelay[id]??0)+(waiting[id]??0)]));
   const candidates=hostsAt(time,speaking,delay());
   for(let i=0;i<candidates.length;i++){
-    const h=candidates[i];if(h.id===speaking?.id||!player||Math.hypot(h.point[0]-player[0],h.point[1]-player[1])>=minimum)continue;
+    const h=candidates[i];if(h.id===speaking?.id||!player||Math.hypot(h.point[0]-player[0],h.point[1]-player[1])>=minimum+.07)continue;
     const old=previous?.hosts?.[i];let wait=dt;
     if(!old||Math.hypot(old.point[0]-player[0],old.point[1]-player[1])<minimum){
       // Starting beside an actor should not let it materialize through the seat.

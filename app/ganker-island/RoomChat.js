@@ -1,8 +1,8 @@
 import { useEffect,useId,useRef,useState } from "react";
-import { addChatEmoji,islandEmojis,messageLimit } from "./islandChat.mjs";
+import { addChatEmoji,chatColors,chatMessageKey,chatNameInk,islandEmojis,messageLimit } from "./islandChat.mjs";
 import styles from "./island.module.css";
 
-export default function RoomChat({t,open,messages,value,onChange,onSend,pending,muted,notice}){
+export default function RoomChat({t,open,messages,value,onChange,onSend,pending,muted,notice,nameColor,onNameColor}){
   const scroll=useRef(null),input=useRef(null),selection=useRef(null),emojiButton=useRef(null);
   const [picker,setPicker]=useState(false);
   const pickerId=useId();
@@ -27,10 +27,14 @@ export default function RoomChat({t,open,messages,value,onChange,onSend,pending,
 
   return <>
     <div className={styles.log} ref={scroll} role="log" aria-label={t("Mensajes recientes","Recent messages")}>
-      {messages.length?messages.map(item=><p key={item.message_nonce??item.user_id+item.message_at}><strong>{item.nickname}:</strong> {item.message}</p>):
+      {messages.length?messages.map(item=><p key={chatMessageKey(item)}><strong className={styles.chatUserName} style={{color:chatNameInk(item.nameColor)}}>{item.nickname}:</strong> {item.message}</p>):
         <p>{t("¡Saluda a la isla!","Say hello to the island!")}</p>}
     </div>
     {notice&&<p className={styles.chatError} role={muted?"status":undefined}>{notice}</p>}
+    {onNameColor&&<label className={styles.chatNameColor}><span>{t("Color de mi nombre","My name color")}</span>
+      <select value={nameColor} style={{color:chatNameInk(nameColor)}} onChange={e=>onNameColor(e.target.value)}>
+        {chatColors.map(([id,es,en])=><option key={id} value={id}>{t(es,en)}</option>)}
+      </select></label>}
     <form className={styles.chat} onSubmit={event=>{setPicker(false);onSend(event);}}>
       <input ref={input} aria-label={t("Mensaje","Message")} placeholder={t("Escribe un mensaje…","Write a message…")}
         enterKeyHint="send" maxLength={messageLimit} value={value} onSelect={rememberSelection}

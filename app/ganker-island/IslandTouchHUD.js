@@ -1,5 +1,5 @@
 import { useEffect,useRef,useState } from "react";
-import { defaultTouchLayout,neutralStick,placeTouchControl,readStick,touchIds } from "./islandTouch.mjs";
+import { cleanPadScale,defaultTouchLayout,neutralStick,placeTouchControl,readStick,touchIds } from "./islandTouch.mjs";
 import styles from "./island.module.css";
 
 const glyph={
@@ -80,7 +80,7 @@ export default function IslandTouchHUD({layout,orientation,editing,t,onMove,onSt
       return <button key={id} type="button" className={pad?styles.touchPadStick:styles.touchAction}
         disabled={id==="interact"&&!editing&&!canInteract} data-interact={id==="interact"||undefined}
         aria-label={editing?t("Mover ","Move ")+names[id]:names[id]} aria-pressed={editing?undefined:pressed}
-        tabIndex={editing||!pad?0:-1} style={{"--control-x":pointX,"--control-y":pointY}}
+        tabIndex={editing||!pad?0:-1} style={{"--control-x":pointX,"--control-y":pointY,...(pad?{"--pad-scale":cleanPadScale(layout.padScale)}:{})}}
         onPointerDown={e=>begin(id,e)} onPointerMove={e=>{
           const active=pointer.current;
           if(active?.pointerId===e.pointerId)applyPointer(e,active);

@@ -1,3 +1,6 @@
+import { danceMotion } from "./islandDances.mjs";
+import { LEFT_GRIP,RIGHT_GRIP } from "./islandMotion.mjs";
+
 const clamp=n=>Math.max(0,Math.min(1,n));
 const ease=n=>{const x=clamp(n);return x*x*(3-2*x);};
 const arm=(x=0,y=0,roll=0,size=1)=>({x,y,roll,size});
@@ -7,6 +10,17 @@ export function firstPersonGesture(pose,reduced=false){
   const {id,elapsed=0,progress=0,side=1,contact=1,leader}=pose??{},p=clamp(progress),t=elapsed/1000;
   if(!id)return null;
   const time=reduced?0:t,wave=Math.sin(time*12),raised=ease(p*6)*ease((1-p)*6),pair=ease(contact);
+  const dance=danceMotion(reduced?{...pose,progress:.34,elapsed:960}:pose);
+  if(dance){
+    const hand=side=>{const [reach,y,forward]=dance.arm(side);return weight(arm(side*(52-reach*6+forward*4),-46-y*11,side*(7+reach)),dance.weight*(reduced?.40:1));};
+    return {left:hand(LEFT_GRIP),right:hand(RIGHT_GRIP)};
+  }
+  if(id==="sing"){
+    const lead=Math.sin(time*Math.PI*1.65),tip=Math.sin(time*Math.PI*3.3);
+    return {left:arm(66+43*lead,-111-62*lead,16+25*tip,1.02),right:arm(-106,-104-7*tip,-13+tip*4,1.04)};
+  }
+  if(id==="sparkWave")return {left:arm(5,-4),right:weight(arm(-69+63*Math.sin(p*Math.PI*2),-165-47*wave,28*wave,1.02),raised)};
+  if(id==="ticketGive")return {left:weight(arm(100,-75,-12,1.08),raised),right:arm(-4)};
   if(id==="wave")return {left:arm(3,-4),right:weight(arm(-118,-226,-17+wave*13,1.08),raised)};
   if(id==="sit")return {left:weight(arm(75,-16,-6,.92),ease(t*4)),right:weight(arm(-75,-16,6,.92),ease(t*4))};
   if(id==="kiss"){

@@ -117,6 +117,14 @@
 .clipDefinition { position:absolute; pointer-events:none; }
 .roomBillboard canvas { object-fit:contain; }
 .localBillboard canvas { position:relative; }
+.localFigure[data-head-hidden] [data-actor-labels],.localFigure[data-shadow-hidden] .localShadow,.localFigure[data-actor-hidden] [data-actor-body] { visibility:hidden; }
+.actorAnnotations .name { bottom:78%; }
+.actorAnnotations .idleZzz { bottom:75%; left:70%; transform:translateX(-15%); font-size:clamp(8px,17cqw,16px); }
+.actorAnnotations .name ~ .idleZzz { left:95%; }
+.chatUserName { text-shadow:0 1px 2px #030d09,0 0 3px #030d09; }
+.chatNameColor { display:flex; align-items:center; justify-content:space-between; gap:5px; margin:2px 0 4px; font-size:.69rem; }
+.chatNameColor select { max-width:55%; padding:2px 4px; border:1px solid #c8ad73; border-radius:5px; background:#142d27; font:inherit; }
+.chatNameColor select option { color:#f1faed; background:#142d27; }
 .roomPortal { position:absolute; z-index:3; bottom:12%; left:50%; transform:translateX(-50%); white-space:nowrap; box-shadow:0 2px 0 #101916; }
 .perspective[data-touch] .roomPortal { bottom:46%; max-width:calc(100% - 110px); padding:5px 7px; font-size:.72rem; white-space:normal; }
 .roomGameUI { position:relative; isolation:isolate; }
@@ -151,6 +159,9 @@
 .firstPersonHands { position:absolute; z-index:2; inset:0; pointer-events:none; }
 .firstPersonHands svg { position:absolute; bottom:-1%; width:clamp(62px,21%,225px); height:auto; filter:drop-shadow(0 2px 1px #15141baa); }
 .firstLeftHand { left:10.8%; }
+.leftWithTicket { position:absolute; bottom:1.7%; width:clamp(62px,21%,225px); aspect-ratio:50/38; transform-origin:21% 82%; }
+.firstPersonHands .leftWithTicket svg { inset:0; width:100%; height:100%; z-index:1; }
+.firstPersonHands .leftWithTicket svg[data-grip-fingers] { z-index:3; filter:none; }
 .firstRightHand { position:absolute; right:10.8%; bottom:-1%; width:clamp(62px,21%,225px); aspect-ratio:50/38; transform-origin:78% 84%; }
 .firstPersonHands .firstRightHand svg { inset:0; width:100%; height:100%; z-index:1; }
 .firstPersonHands .firstRightHand svg[data-grip-fingers="true"] { z-index:3; filter:none; }
@@ -369,6 +380,7 @@
 .chatDrawer .log { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-y; font-size:.86rem; }
 .chatError { flex:none; margin:0; color:#ffe2c4; font-size:.72rem; }
 .perspective[data-chat-compact] .chatHeading,.perspective[data-chat-compact] .chatDrawer .log { display:none; }
+.perspective[data-chat-compact] .chatNameColor { display:none; }
 .touchArea {
   position:absolute; z-index:6; inset:75px 65px 7px 8px; pointer-events:none;
   --pad-size:76px; --action-size:44px;
@@ -384,7 +396,7 @@
   background:#102a2778; box-shadow:0 2px 5px #07171463,inset 0 0 0 2px #09211f36;
   pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none;
 }
-.playSurface .touchPadStick { --control-size:var(--pad-size); --control-radius:calc(var(--pad-size) / 2); }
+.playSurface .touchPadStick { --control-size:clamp(44px,calc(var(--pad-size) * var(--pad-scale,1)),154px); --control-radius:calc(var(--control-size) / 2); }
 .playSurface .touchAction {
   --control-size:var(--action-size); --control-radius:calc(var(--action-size) / 2);
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
@@ -406,6 +418,8 @@
   padding:5px; border-bottom:1px solid #97b689; background:#102a24ed; color:#f2ffec; font-size:.80rem;
 }
 .touchEditor > div { display:flex; justify-content:center; flex-wrap:wrap; gap:4px; }
+.padRange { display:flex; align-items:center; gap:5px; color:#f9e9c9; font-size:.70rem; white-space:nowrap; }
+.padRange input { width:clamp(70px,19cqw,125px); accent-color:#b9f38f; }
 .playSurface .touchEditor button { min-height:31px; padding:4px 8px; font-size:.75rem; }
 .playSurface .touchEditor button:not(:last-child) { background:#22483a; color:#e9fadc; border:1px solid #89b082; }
 .perspective button:focus-visible { outline:2px solid #e8ffd0; outline-offset:2px; }
@@ -815,6 +829,9 @@
 .wheelDialog { background:color-mix(in srgb,var(--island-chat,#112c25) 56%,#0c171355); color:#f5fff0; text-shadow:0 1px 3px #000c; }
 .wheelDialog header { position:relative; min-height:38px; justify-content:center; text-align:center; padding-inline:42px; }
 .wheelDialog header button { position:absolute; right:0; top:50%; transform:translateY(-50%); }
+.wheelTabs { display:flex; justify-content:center; gap:5px; margin:4px auto 1px; }
+.island .wheelTabs button { min-height:31px; min-width:72px; padding:3px 11px; border-radius:8px; border:1px solid #c5a666; background:#133129a0; color:#f8eed5; }
+.island .wheelTabs button[aria-pressed="true"] { background:#f0d594; color:#26301e; text-shadow:none; }
 .wheelDialog .wheelNote { text-align:center; margin:4px auto 0; max-width:28ch; font-size:.68rem; line-height:1.25; }
 .emoteWheel {
   position:relative; width:min(100%,322px,60dvh); min-width:min(100%,172px); aspect-ratio:1; margin:3px auto;
@@ -841,7 +858,12 @@
 .perspective[data-touch] .emoteWheel { width:min(100%,255px,63dvh); }
 .perspective[data-touch] .emoteThumbnail { max-height:29px; }
 .perspective[data-touch] .wheelDialog .wheelNote { font-size:.62rem; }
+@media (max-height:460px) {
+  .perspective .emoteWheel { width:min(100%,295px,49dvh); }
+  .island .wheelTabs button { min-height:25px; }
+}
 .island .dismissMobileChat { position:absolute; inset:0; z-index:9; border:0; border-radius:0; padding:0; background:transparent; touch-action:manipulation; }
+.island .dismissMobileChat:hover { background:transparent; }
 .cardOverlay { background:#05151126; }
 .cardDialog {
   text-align:center; width:min(100%,405px); padding:14px;
@@ -851,6 +873,10 @@
 }
 .cardDialog header { position:relative; justify-content:center; padding-inline:40px; min-height:36px; }
 .cardDialog header button { position:absolute; right:0; top:50%; transform:translateY(-50%); width:35px; }
+.settingsActions { display:flex; flex-wrap:wrap; gap:5px; }
+.perspective[data-touch] .cardDialog { width:min(calc(100% - 18px),278px); max-height:min(100%,95dvh); padding:7px 9px; }
+.perspective[data-touch] .cardDialog :is(.cardProfilePhoto,.cardMiniAvatar) { width:clamp(39px,12vw,55px); height:clamp(39px,12vw,55px); }
+.perspective[data-touch] .cardDialog h2 { font-size:.89rem; }
 
 /* The interface shares one gold-edged glass treatment, including the editor. */
 .island {

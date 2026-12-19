@@ -3,12 +3,13 @@ import { cameraMode } from "./islandMotion.mjs";
 import { cleanCameraDistance,THIRD_PERSON_DISTANCE } from "./perspective.mjs";
 import { cleanTouchLayout,defaultTouchLayout } from "./islandTouch.mjs";
 import { cleanIslandTheme,defaultIslandTheme } from "./islandTheme.mjs";
+import { cleanChatColor } from "./islandChat.mjs";
 
 export const uiSettingsKey="gkg-island-ui-v1";
 const scope=(accountId)=>accountId??"guest";
 export const cameraKey=(accountId)=>"gkg-island-camera:"+scope(accountId);
 export const bindingsKey=(accountId)=>"gkg-island-keys-v1:"+scope(accountId);
-export const defaultIslandUI=Object.freeze({language:"es",volume:55,muted:false,snow:true,titleMusic:true,cameraDistance:THIRD_PERSON_DISTANCE,touchLayout:defaultTouchLayout,theme:defaultIslandTheme});
+export const defaultIslandUI=Object.freeze({language:"es",volume:55,muted:false,snow:true,titleMusic:true,footsteps:true,wheelPage:"gestures",settingsPage:"game",chatColor:"green",cameraDistance:THIRD_PERSON_DISTANCE,touchLayout:defaultTouchLayout,theme:defaultIslandTheme});
 
 export function cleanIslandUI(input){
   return {
@@ -17,6 +18,10 @@ export function cleanIslandUI(input){
     muted:input?.muted===true,
     snow:input?.snow!==false,
     titleMusic:input?.titleMusic!==false,
+    footsteps:input?.footsteps!==false,
+    wheelPage:input?.wheelPage==="dances"?"dances":"gestures",
+    settingsPage:["game","controls","sound","colors","language"].includes(input?.settingsPage)?input.settingsPage:"game",
+    chatColor:cleanChatColor(input?.chatColor),
     cameraDistance:cleanCameraDistance(input?.cameraDistance),
     touchLayout:cleanTouchLayout(input?.touchLayout),
     theme:cleanIslandTheme(input?.theme),

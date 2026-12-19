@@ -48,7 +48,7 @@ const GalleryAvatar=memo(function GalleryAvatar({look,yaw,detail}){
     keys.every(key=>prev.look[key]===next.look[key]);
 });
 
-export default function AvatarEditor({look,accountId,language="es",save,close}){
+export default function AvatarEditor({look,accountId,supabase,language="es",save,close}){
   const t=islandText(language),labelOf=(value)=>wardrobeLabel(language,value);
   const [draft,setDraft]=useState(()=>cleanWardrobe(look));
   const [galleryDraft,setGalleryDraft]=useState(draft);
@@ -376,7 +376,7 @@ export default function AvatarEditor({look,accountId,language="es",save,close}){
             </div>:<p>{t("Elige un personaje.","Choose a character.")}</p>}
           </aside>
           <div id={id+"-saved"} className={styles.editorFavorites} hidden={editorTab!=="saved"}>
-            {editorTab==="saved"&&<SavedOutfits draft={draft} accountId={accountId} language={language} onUse={saved=>{
+            {editorTab==="saved"&&<SavedOutfits draft={draft} accountId={accountId} supabase={supabase} language={language} onUse={saved=>{
               setResetting(false);
               showDraft(equipOutfit(draft,saved));
             }}/>}

@@ -11,7 +11,7 @@ export default function PosadaWelcome({settings,screen,mobile,joining,issue,onEn
   const [page,setPage]=useState(0);
   useEffect(()=>{scene.current?.focus();},[]);
   useEffect(()=>{if(!menu&&returnFocus.current){returnFocus.current=false;gear.current?.focus({preventScroll:true});}},[menu]);
-  const title=t("¡Bienvenidos a la primera Posada Navideña 2026!","Welcome to our first Christmas Posada in 2026!");
+  const title=t("¡Bienvenid@ a la primera Posada Navideña 2026!","Welcome to our first Christmas Posada in 2026!");
   const messages=[
     t("Querida comunidad: esta Navidad les deseamos lo mejor del mundo. Que la vida siempre los trate bonito, que reciban muchos regalos y que nunca les falte un abrazo cuando lo necesiten.",
       "Dear community, this Christmas we wish you all the best in the world. May life always be kind to you, may you receive plenty of gifts, and may there always be a hug when you need one."),

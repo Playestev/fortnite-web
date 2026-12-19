@@ -6,12 +6,12 @@ export const defaultControls=Object.freeze({
 export const controlLabels={
   forward:"Avanzar",back:"Retroceder",left:"Paso a la izquierda",right:"Paso a la derecha",
   turnLeft:"Girar a la izquierda",turnRight:"Girar a la derecha",lookUp:"Mirar arriba",lookDown:"Mirar abajo",
-  interact:"Interactuar",run:"Correr (mantener)",crouch:"Agacharse / levantarse",jump:"Saltar",chat:"Abrir o cerrar el chat",emotes:"Rueda de emotes",inventory:"Mochila",
+  interact:"Interactuar",run:"Correr (mantener)",crouch:"Agacharse / levantarse",jump:"Saltar",chat:"Abrir o cerrar el chat",emotes:"Rueda de gestos y bailes",inventory:"Mochila",
 };
 export const englishControlLabels={
   forward:"Move forward",back:"Move back",left:"Step left",right:"Step right",
   turnLeft:"Turn left",turnRight:"Turn right",lookUp:"Look up",lookDown:"Look down",
-  interact:"Interact",run:"Run (hold)",crouch:"Toggle crouch",jump:"Jump",chat:"Toggle room chat",emotes:"Emote wheel",inventory:"Backpack",
+  interact:"Interact",run:"Run (hold)",crouch:"Toggle crouch",jump:"Jump",chat:"Toggle room chat",emotes:"Gestures and dances",inventory:"Backpack",
 };
 export const movementDirs={forward:0,back:2,left:-1,right:1};
 export function normalizeKey(code){return code==="ShiftRight"?"ShiftLeft":code;}

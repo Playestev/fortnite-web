@@ -89,6 +89,38 @@ function dinner(m){
   }
 }
 
+function tamales(m){
+  crockery(m,0,0,0,.249,.162);
+  for(let i=0;i<3;i++){
+    const y=(i-1)*.058,x=(i%2)*-.018,z=.075+(i%2)*.021;
+    const a=[x-.18,y,z],b=[x+.10,y,z+.010];
+    m.beam(a,b,.048,.046,i===0?"#a67b41":"#bd9755",7);
+    m.beam(b,[x+.153,y,z+.006],.040,.025,"#bd9556",7);
+    m.beam([x+.031,y,z+.003],[x+.052,y,z+.003],.049,.048,"#e0bd80",7);
+    for(let j=-2;j<=2;j++){
+      const offset=j*.012;
+      m.beam([x-.169,y+offset,z+.043-Math.abs(j)*.005],[x+.118,y+offset*.68,z+.049-Math.abs(j)*.005],.003,.002,j%2?"#e4bc72":"#967040",4);
+    }
+    if(i===1)m.ellipsoid(x-.125,y-.010,z+.034,.070,.036,.024,"#f0d389",8,5);
+  }
+  m.ellipsoid(-.092,-.041,.122,.026,.019,.012,"#b76637",7,4);
+}
+
+function cake(m){
+  crockery(m,0,0,0,.200,.166);
+  const C=[[-.151,.103],[.155,.105],[.128,.012],[.080,-.074],[.023,-.128]];
+  for(let i=0;i<4;i++){
+    const z=.034+i*.035,c=i%2?"#f5c8c3":i?"#ab4a46":"#a56b43";
+    m.prism(C,0,0,z,.034,c,{pattern:i%2?"dot":"crumb",ink:i%2?"#cf827d":"#d68563"});
+  }
+  m.prism(C,0,0,.167,.023,"#ffebdb",null,.010);
+  for(let i=0;i<6;i++)m.ellipsoid(-.112+i*.043,.086,.195,.019,.018,.018,i%2?"#fff2e0":"#eab9b7",6,4);
+  for(const [x,y,s] of [[-.031,.033,.022],[.008,.040,.023],[.042,.014,.018]]){
+    m.ellipsoid(x,y,.218,s,s,s*1.1,"#c52b42",7,4,{pattern:"dot",ink:"#ee715f"});
+    m.beam([x,y,.232],[x+.020,y-.008,.237],.009,.004,"#3b7951",4);
+  }
+}
+
 function cone(m,i){
   const a=ICE_FLAVORS[i],base=a.base,highlight=a.highlight;
   const low=circle(12,.018),top=circle(12,.093);
@@ -108,7 +140,7 @@ function cone(m,i){
 }
 
 export function makeBanquetItems(mesh){
-  const food=MENU.map((_,i)=>{const m=mesh();if(i===0)bread(m);else if(i<4)cup(m,i);else if(i===4)turkey(m);else dinner(m);return m.faces;});
+  const food=MENU.map((_,i)=>{const m=mesh();if(i===0)bread(m);else if(i<4)cup(m,i);else if(i===4)turkey(m);else if(i===5)dinner(m);else if(i===6)tamales(m);else cake(m);return m.faces;});
   const ice=ICE_FLAVORS.map((_,i)=>{const m=mesh();cone(m,i);return m.faces;});
   return {food,ice};
 }
