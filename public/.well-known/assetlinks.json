@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.gankergames.twa",
+        "sha256_cert_fingerprints": ["D3:0D:FD:99:3E:65:6E:96:5D:49:AE:CB:F9:3C:13:50:E5:43:0E:92:5B:EB:DA:99:01:CF:1D:BF:DC:17:8F:C7"]
+      }
+    }]
