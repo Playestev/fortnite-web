@@ -1,5 +1,7 @@
 "use client";
 
+import GkgPasskeySettings from "../_components/GkgPasskeySettings";
+
 import { NovemberBackdrop, NovemberSwitch, useNovemberTheme } from "../_components/NovemberTheme";
 import ProfileXP from "../_components/ProfileXP";
 import ProfileMissions from "../_components/ProfileMissions";
@@ -2533,7 +2535,8 @@ export default function PerfilPage({ wallView = false } = {}) {
 
     async function loadProfile() {
       try {
-        const { data: sessionData } = await supabase.auth.getSession();
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
 
       if (!sessionData.session) {
         setUser(null);
@@ -3504,7 +3507,8 @@ export default function PerfilPage({ wallView = false } = {}) {
 
     try {
       await addChangeHistory("security_logout_all", lang === "es" ? "Cerró sesión en todos los dispositivos" : "Logged out of all devices");
-      await supabase.auth.signOut({ scope: "global" });
+      const { error: signOutError } = await supabase.auth.signOut({ scope: "global" });
+      if (signOutError) throw signOutError;
       router.replace("/login");
       router.refresh();
     } catch (error) {
@@ -3694,8 +3698,12 @@ export default function PerfilPage({ wallView = false } = {}) {
 
   async function logout() {
     await updatePresenceStatus("offline");
-    await supabase.auth.signOut();
-    router.push("/login");
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) {
+      setProfileMessage(lang === "en" ? "Couldn't sign out. Check your connection and try again." : "No se pudo cerrar sesión. Revisa tu conexión e inténtalo de nuevo.");
+      return;
+    }
+    router.replace("/login");
     router.refresh();
   }
 
@@ -5375,6 +5383,8 @@ export default function PerfilPage({ wallView = false } = {}) {
               <Card>
                 <h2 className="mb-2 text-2xl font-black">{t.securityTitle}</h2>
                 <p className="mb-6 text-sm text-zinc-400">{t.securityDesc}</p>
+
+                {user?.id && !profile.deleted_at && <GkgPasskeySettings key={user.id} supabase={supabase} userId={user.id} english={lang === "en"} />}
 
                 <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4">
                   <div className="flex items-start gap-3">

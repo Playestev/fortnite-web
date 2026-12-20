@@ -1,0 +1,26 @@
+.loginAccess { display: grid; gap: 10px; margin-block: 14px 4px; }
+.loginButtons { display: grid; gap: 8px; }
+.button, .google, .linkButton { cursor: pointer; font-weight: 750; }
+.button, .google { min-width: 0; min-height: 42px; padding: 7px 12px; border: 1px solid #73e3a15c; border-radius: 10px; font-size: .92rem; line-height: 1.4; }
+.button { background: #153625; color: #effaf1; }
+.button:hover:not(:disabled) { border-color: #92f0ac; background: #21442e; }
+.google { display: flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: #202124; border-color: #dedfe1; }
+.google:hover:not(:disabled) { background: #edf3fb; }
+.google svg { flex-shrink: 0; }
+.button:disabled, .google:disabled, .linkButton:disabled { opacity: .58; cursor: not-allowed; }
+.linkButton { color: #b1f8c5; text-decoration: underline; }
+.button:focus-visible, .google:focus-visible, .linkButton:focus-visible, .field:focus-visible { outline: 2px solid #93f0ae; outline-offset: 2px; }
+.caption, .error { margin: 0; font-size: .88rem; line-height: 1.5; }
+.caption { color: #c9d8ce; }
+.error { padding: 8px 10px; border: 1px solid #f0968860; border-radius: 9px; color: #ffdad5; background: #55251d55; }
+.settings { min-width: 0; display: grid; gap: 10px; margin-bottom: 18px; padding: 13px; border: 1px solid #74d78a55; border-radius: 13px; background: #0c2519; }
+.heading, .row { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.heading { justify-content: space-between; }
+.heading h3 { margin: 0; font-weight: 850; }
+.badge { border-radius: 999px; background: #224636; color: #daf5e4; padding: 3px 10px; font-weight: 800; font-size: .85rem; }
+.keys { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.key, .confirm { min-width: 0; display: grid; gap: 8px; }
+.key { padding: 8px; border-radius: 9px; border: 1px solid #81c99740; overflow-wrap: anywhere; }
+.key strong { flex: 1 1 165px; min-width: 0; }
+.confirm label { min-width: 0; display: grid; gap: 6px; font-size: .85rem; }
+.field { width: 100%; padding: 8px 10px; border: 1px solid #78b78b66; border-radius: 7px; color: #fff; background: #061710; font-size: 1rem; }

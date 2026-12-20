@@ -117,7 +117,7 @@ export function CouponRewards({supabase,english=false}){
   </section>;
 }
 
-export function CouponCreator({supabase,english=false}){
+export function CouponCreatorAnterior({supabase,english=false}){
   const [tab,setTab]=useState("users"),[page,setPage]=useState(0),[q,setQ]=useState(""),[loaded,setLoaded]=useState(null),[refresh,reload]=useState(0);
   const [modal,setModal]=useState(null),[amount,setAmount]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[err,setErr]=useState("");
   useEffect(()=>{
@@ -243,7 +243,7 @@ export function ReferenceNamePreference({supabase,english=false}){
   </details>;
 }
 
-export function ReferenceCreator({supabase,english=false}){
+export function ReferenceCreatorAnterior({supabase,english=false}){
   const [page,setPage]=useState(0),[state,setState]=useState(null),[rev,setRev]=useState(0),[err,setErr]=useState(""),[busy,setBusy]=useState("");
   useEffect(()=>{
     const abort=new AbortController();setErr("");setState(null);
@@ -271,3 +271,6 @@ export function ReferenceCreator({supabase,english=false}){
     {state&&<Pager page={page} more={state.more} setPage={setPage} english={english}/>}
   </section>;
 }
+
+// El perfil conserva sus imports; solo cambia la implementación de Creador.
+export { CouponCreator, ReferenceCreator } from "./GkgCreatorPrograms";

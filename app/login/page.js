@@ -1,5 +1,7 @@
 "use client";
 
+import GkgLoginAccess from "../_components/GkgLoginAccess";
+
 import { NovemberBackdrop, NovemberSwitch, useNovemberTheme } from "../_components/NovemberTheme";
 import { GkgCloseIcon } from "../_components/GkgIcons";
 
@@ -1107,6 +1109,7 @@ export default function LoginPage() {
                 : "Crear cuenta"}
           </button>
         </form>
+        <GkgLoginAccess supabase={supabase} mode={mode} />
 
         <button
           type="button"
